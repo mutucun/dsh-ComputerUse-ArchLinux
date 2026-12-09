@@ -6,6 +6,12 @@ import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 /** Paths select one local compositor; input is opt-in. */
 export interface Config {
   readOnly: Volatile<boolean>
+  desktop: 'auto' | 'wayland' | 'x11'
+  display?: string
+  xdotoolCommand: string
+  xpropCommand: string
+  xrandrCommand: string
+  importCommand: string
   compositor: 'auto' | 'niri' | 'sway' | 'hyprland'
   niriCommand: string
   swayCommand: string
@@ -41,6 +47,12 @@ const command = (value: string) => s.string().pattern(/\S/u).default(value)
 /** Validate paths, resource budgets and Settings UI controls. */
 export const Config = s.object({
   readOnly: s.boolean().default(true).volatile(),
+  desktop: s.union(['auto', 'wayland', 'x11'] as const).default('auto'),
+  display: s.string(),
+  xdotoolCommand: command('xdotool'),
+  xpropCommand: command('xprop'),
+  xrandrCommand: command('xrandr'),
+  importCommand: command('import'),
   compositor: s.union(['auto', 'niri', 'sway', 'hyprland'] as const).default('auto'),
   niriCommand: command('niri'),
   swayCommand: command('swaymsg'),

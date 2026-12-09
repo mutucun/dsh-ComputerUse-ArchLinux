@@ -29,7 +29,8 @@ Restart the profile in the niri session. `pythonCommand` defaults to `auto`, so 
 | niri | Verified on a real session |
 | Sway | Verified end to end in an isolated headless Sway 1.12 session: discovery, capture, focus, CJK typing, click and AT-SPI |
 | Hyprland | Verified end to end in an isolated chain: discovery, focus, capture, CJK typing, click and AT-SPI |
-| GNOME / KDE / X11 | Not supported |
+| X11 | Verified end to end in an isolated Xwayland session |
+| GNOME / KDE | Not supported; needs a portal backend |
 
 `compositor` defaults to `auto` and is detected from `NIRI_SOCKET`, `SWAYSOCK` or `HYPRLAND_INSTANCE_SIGNATURE`. Capture and input use the wlroots virtual pointer and keyboard protocols plus `grim`, so the compositor must expose them. Tool names keep the `niri_` prefix and mean the same on Sway and Hyprland. See the [configuration example](README.zh.md#配置) and [settings reference](docs/configuration.md).
 

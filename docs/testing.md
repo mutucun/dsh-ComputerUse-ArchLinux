@@ -62,6 +62,28 @@ Sway 与 Hyprland 的窗口层此前只有夹具测试。2026-12-09 用 `tests/f
 
 已知差异：Sway 的平铺容器带边框与间隙，窗口矩形取自实际几何；Hyprland 的窗口 id 由十六进制地址换算，浮动态用 `togglefloating` 按当前状态判定。
 
+## X11
+
+`tests/fixtures/x11-acceptance.py` 在私有 headless Sway 里启动 `Xwayland :97`，不触碰操作者桌面。2026-12-09 实测全部通过：
+
+| 能力 | 结果 |
+| --- | --- |
+| 桌面识别、`niri_observe` | 通过（provider `x11`） |
+| 窗口聚焦 | 通过（`xdotool windowfocus`） |
+| 窗口截图 | 通过（640×420，`import -window`） |
+| 键盘中文输入 | 通过（`你好 sway`） |
+| 指针点击 | 通过（计数器 +1） |
+| AT-SPI 树与激活 | 通过（5 个节点，计数器再 +1） |
+
+环境要点：
+
+- 无窗口管理器时 `xdotool getwindowfocus` 会因 `XGetInputFocus` 返回根窗口而报错，实现按「当前无焦点」处理。
+- 截图分两路：窗口用 `import -window <id>`，整屏用 `import -window root -crop`。
+- `float` 与 `tile` 在 X11 没有可移植语义，会明确报错；`focus` 与 `move` 可用（后者依赖 `_NET_WM_DESKTOP`，需要 EWMH 窗口管理器）。
+- 无障碍走同一条 AT-SPI 路径，helper 在 `platform: x11` 时跳过 Wayland socket 校验。
+
+仍未覆盖：真实窗口管理器下的多桌面与装饰边框；混合 DPI。
+
 ## 物理桌面手动验收
 
 2026-12-09，操作者在 Arch Linux + niri `26.04 (8ed0da4)` 和 DSH `0.2.2-rc.5` 上，用插件 `0.1.0` 测试了 `eDP-1`、`DP-1` 两块 **125% 缩放**的屏幕。两块屏上的 VS Code 临时文档均完成了截图、聚焦、点击、键盘输入和再次观察，最终显示 `你好 niri`，文档未保存。

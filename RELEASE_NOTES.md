@@ -1,29 +1,29 @@
-# v0.4.0
+# v0.5.0
 
-面向 **Arch Linux + Wayland**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
+面向 **Arch Linux**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
 
-## 结构变化
+## 新增
 
-- 新增 `Desktop` 接缝（`src/desktop.ts`）：截图、指针、键盘、无障碍与窗口动作统一到一处，`backend.ts` 只保留快照、校验、队列与附件等共享不变量。
-- Wayland 成为该接缝的一个实现（`src/desktops/wayland.ts`），合成器差异下沉到第二级接缝 `WindowLayer`（niri / Sway / Hyprland）。
-- 目的是给 X11 铺路：X11 的输入、截图与窗口模型都与 Wayland 不同，届时只需新增 `src/desktops/x11.ts`，不改工具层与共享后端。
-- 新增 `docs/architecture.md` 说明分层、接缝理由与坐标约定。
+- **X11 后端**（`src/desktops/x11.ts`）：`xdotool` 窗口枚举与 XTest 输入、`import` 截图、`xprop` 读取 `WM_CLASS`/`_NET_WM_PID`/`_NET_WM_DESKTOP`、`xrandr` 输出几何。
+- 新增 `desktop`（`auto`/`wayland`/`x11`）、`display` 与 `xdotoolCommand`/`xpropCommand`/`xrandrCommand`/`importCommand` 配置。
+- 桌面选择：`auto` 优先 `WAYLAND_DISPLAY`，否则用 `DISPLAY`。
+- AT-SPI 在 X11 下复用同一路径，helper 收到 `platform: x11` 时跳过 Wayland socket 校验。
 
 ## 验证
 
-- 27 个 TypeScript 测试、5 个 Python 测试、类型检查与 lint 通过。
-- 重构后回归：Sway 隔离会话全流程通过；Hyprland 隔离链路全流程通过（中文输入、点击 +1、AT-SPI 5 节点与激活 +1）。
+- X11 隔离会话（headless Sway + `Xwayland :97`）全流程通过：识别、聚焦、窗口截图 640×420、中文输入、指针点击、AT-SPI 树与激活。
+- 34 个 TypeScript 测试、5 个 Python 测试、类型检查与 lint 通过。
 
 ## 已知限制
 
-- Hyprland 与 Sway 的验收都在隔离会话完成，未覆盖物理多显示器与混合缩放。
-- Hyprland 隔离链路启动偶发失败，重试可过；属测试夹具问题，不影响插件。
-- X11 尚未实现。GNOME、KDE 需要 portal 后端。
+- X11 的 `float` 与 `tile` 无可移植语义，调用会明确报错；`move` 依赖 EWMH 窗口管理器。
+- 未覆盖真实窗口管理器下的多桌面、装饰边框与混合 DPI。
+- GNOME、KDE 需要 portal 后端，尚未实现。
 - 工具名沿用 `niri_*`。
 
 ## 升级
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.4.0.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.5.0.tgz
 ```

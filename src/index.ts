@@ -13,6 +13,7 @@ import { makeHelper } from './helper.ts'
 import { createTools } from './tools.ts'
 import { resolvePython } from './python.ts'
 import { WaylandDesktop } from './desktops/wayland.ts'
+import { X11Desktop } from './desktops/x11.ts'
 import { HyprlandWindows } from './windows/hyprland.ts'
 import { NiriWindows } from './windows/niri.ts'
 import { SwayWindows } from './windows/sway.ts'
@@ -29,6 +30,14 @@ export const inject = ['computerUse', 'tools', 'attachments']
  * @param env - launch environment, supplied explicitly by tests.
  * @returns the compositor whose IPC the plugin will drive.
  */
+/** Pick the display server: an explicit setting, else Wayland when its socket exists. */
+export function detectDesktop(config: Config, env: NodeJS.ProcessEnv): 'wayland' | 'x11' {
+  if (config.desktop !== 'auto') return config.desktop
+  if (env.WAYLAND_DISPLAY) return 'wayland'
+  if (config.display ?? env.DISPLAY) return 'x11'
+  throw new Error('Cannot detect the display server; set desktop to wayland or x11, or provide WAYLAND_DISPLAY or DISPLAY')
+}
+
 export function detectCompositor(config: Config, env: NodeJS.ProcessEnv): Compositor {
   if (config.compositor !== 'auto') return config.compositor
   if (env.NIRI_SOCKET) return 'niri'
@@ -43,7 +52,18 @@ export function detectCompositor(config: Config, env: NodeJS.ProcessEnv): Compos
  * @param compositor - window layer selected for this deployment.
  * @returns local session environment passed through the subprocess scrubber.
  */
-export function sessionEnvironment(config: Config, env: NodeJS.ProcessEnv, compositor: Compositor): Record<string, string> {
+export function sessionEnvironment(config: Config, env: NodeJS.ProcessEnv, compositor: Compositor, desktop: 'wayland' | 'x11' = 'wayland'): Record<string, string> {
+  if (desktop === 'x11') {
+    const screen = config.display ?? env.DISPLAY
+    if (!screen) throw new Error('Set display or DISPLAY for the target X11 session')
+    const session: Record<string, string> = { DISPLAY: screen }
+    for (const key of ['LANG', 'LC_ALL', 'LC_CTYPE'] as const) {
+      const value = env[key]
+      if (value) session[key] = value
+    }
+    if (session.LANG === undefined && session.LC_ALL === undefined && session.LC_CTYPE === undefined) session.LC_CTYPE = 'C.UTF-8'
+    return session
+  }
   const display = config.waylandDisplay ?? env.WAYLAND_DISPLAY
   const runtime = config.runtimeDir ?? env.XDG_RUNTIME_DIR
   const bus = config.dbusAddress ?? env.DBUS_SESSION_BUS_ADDRESS
@@ -78,8 +98,9 @@ function windowLayer(compositor: Compositor, commands: LocalCommands, config: Co
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   if (process.platform !== 'linux') throw new Error('This plugin supports Linux Wayland sessions only')
-  const compositor = detectCompositor(config, process.env)
-  const env = sessionEnvironment(config, process.env, compositor)
+  const desktopKind = detectDesktop(config, process.env)
+  const compositor: Compositor = desktopKind === 'x11' ? 'niri' : detectCompositor(config, process.env)
+  const env = sessionEnvironment(config, process.env, compositor, desktopKind)
   const lifetime = new AbortController()
   let child: Fiber | undefined
   // Startup may still be awaiting a child when Cordis begins parent disposal.
@@ -90,7 +111,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     return child?.dispose()
   }, { global: true })
   ctx.effect(function* () {
-    yield ctx.computerUse.register(ComputerUseProviderName(compositor))
+    yield ctx.computerUse.register(ComputerUseProviderName(desktopKind === 'x11' ? 'x11' : compositor))
     child = ctx.plugin({ name: 'computer-use-session', inject, async apply(inner: Context) {
       inner.on('internal/plugin', fiber => {
         if (fiber === inner.fiber && fiber.uid === null) lifetime.abort(new Error('Computer-use provider unloaded'))
@@ -109,7 +130,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         const commands = new LocalCommands(runtime, config, env)
         const python = await resolvePython({ config, commands, env: process.env, signal: lifetime.signal })
         const helper = makeHelper(commands, python.command)
-        const desktop = new WaylandDesktop(commands, config, helper, windowLayer(compositor, commands, config, helper))
+        const desktop = desktopKind === 'x11'
+          ? new X11Desktop(commands, config, helper)
+          : new WaylandDesktop(commands, config, helper, windowLayer(compositor, commands, config, helper))
         backend = new DesktopBackend(commands, config, inner.attachments, desktop)
         const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(config.commandTimeoutMs)])
         await backend.initialize(signal)
