@@ -1,11 +1,11 @@
-# v0.3.3
+# v0.3.4
 
 面向 **Arch Linux + Wayland**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
 
 ## 变化
 
-- Hyprland 完成隔离链路验收：识别、聚焦、窗口截图、中文输入、指针点击、AT-SPI 树与控件激活全部通过。本版只更新验证记录与文档，运行代码与 v0.3.2 相同。
-- 新增 `tests/fixtures/hyprland-acceptance.py`：headless Sway → niri → Hyprland 三层隔离链路，不触碰操作者桌面。
+- 修正 README 的署名表述：上游 `stevessr/dsh-niri` **只支持 niri**，本项目在其 niri 实现之上扩展为多合成器（niri、Sway、Hyprland，X11 规划中），因此不是等价移植。窗口与坐标模型、命令执行、工具定义与 Python helper 源自上游，MIT 许可与署名保留在 `LICENSE`。
+- 本版只改文档，运行代码与 v0.3.2 相同。
 
 ## 验证
 
@@ -22,5 +22,5 @@
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.3.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.4.tgz
 ```
