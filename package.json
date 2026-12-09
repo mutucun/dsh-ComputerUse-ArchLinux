@@ -1,0 +1,67 @@
+{
+  "name": "dsh-computer-use-archlinux",
+  "version": "0.1.0",
+  "description": "Computer Use for DeepSeek Harness on Arch Linux and niri.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mutucun/dsh-ComputerUse-ArchLinux.git"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "helper/*.py", "helper/requirements.txt", "locale", "docs", "cordis.patch.yml", "README.md", "README.zh.md", "LICENSE"],
+  "keywords": ["dsh-plugin", "computer-use", "archlinux", "niri", "wayland", "at-spi"],
+  "engines": { "node": ">=24", "dsh": "0.2.2-rc.5" },
+  "os": ["linux"],
+  "packageManager": "pnpm@12.27.0",
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml", "platforms": ["linux"] },
+    "compatibility": { "dshReleases": { "0.2.2-rc.5": "compatible" } }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "lint": "oxlint src tests",
+    "test": "pnpm build && vitest run tests/unit.spec.ts tests/plugin.spec.ts",
+    "test:helper": "python3 -m unittest discover -s tests -p helper_test.py",
+    "test:desktop": "pnpm build && vitest run tests/desktop.spec.ts",
+    "prepack": "pnpm build"
+  },
+  "dependencies": { "zod": "^4.1.12" },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-attachment": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-computer-use": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-timeout": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "3.19.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-attachment": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-attachment-local": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-computer-use": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tool-executor-native": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-timeout": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "3.19.0",
+    "@types/node": "^24.0.0",
+    "oxlint": "1.76.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.11"
+  }
+}

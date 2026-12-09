@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.venv/
+.venv-host/
+.agents/
+__pycache__/
+*.pyc
+*.tgz
+.env*
+coverage/

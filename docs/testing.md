@@ -1,0 +1,37 @@
+# 验证
+
+## 无界面自检
+
+```sh
+pnpm typecheck && pnpm lint && pnpm test && pnpm test:helper
+```
+
+TypeScript 测试使用 DSH `0.2.2-rc.5` 的真实 Cordis 组合、原生工具执行器、子进程管理和附件存储，外部桌面命令由测试夹具提供。覆盖工具注册、截图附件、窗口动作、只读默认值、快照过期及复用、队列取消和坐标转换。Python 测试检查输出旋转与翻转、指针释放、AT-SPI 树遍历和状态变化。
+
+`tests/desktop.spec.ts` 保留可选的隔离 GTK 验证。根据需要在准备好 `Xvfb`、`dbus-run-session`、`niri`、`grim`、`wtype`、GTK 3 GI 和 AT-SPI 后手动执行：
+
+```sh
+DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:desktop
+```
+
+这个测试启动独立合成器和测试应用。物理显示器的组合、渲染缩放和桌面会话通过下方步骤另行验收。
+
+## 物理桌面手动验收
+
+2026-12-09，操作者在 Arch Linux + niri `26.04 (8ed0da4)` 和 DSH `0.2.2-rc.5` 上，用插件 `0.1.0` 测试了 `eDP-1`、`DP-1` 两块 **125% 缩放**的屏幕。两块屏上的 VS Code 临时文档均完成了截图、聚焦、点击、键盘输入和再次观察，最终显示 `你好 niri`，文档未保存。
+
+其中一次会话出现焦点回到浏览器、首字漏输。操作者确认这是自己当时手动操作桌面造成的，不是插件行为；另一次会话直接完成，没有出现该现象。拖拽、滚动和 AT-SPI 控件激活未包含在这次实机验收中。
+
+复测时先按[安装说明](../README.zh.md#安装)准备插件、系统 Python 虚拟环境和视觉模型，再打开一个可丢弃的图形编辑器文档。
+
+1. 以 `readOnly: true` 启动 DSH。在对话中发「用 `niri_observe` 列出窗口 ID、显示器和 `readOnly`。只观察」。预期列出 `eDP-1`、`DP-1` 和对应的 `logical.scale: 1.25`，并显示 `readOnly: true`。
+2. 把测试编辑器放在第一块屏上，请 DSH 对它调用 `niri_capture`，指定 `area: output`。预期结果卡片显示该屏图像并给出 `snapshotId`、宽、高和输出名。第二块屏重复，输出名和图片应对应。请在没有敏感窗口的桌面上操作。
+3. 设 `readOnly: false`。在每块屏上分别请 DSH「仅操作这个临时编辑器。先聚焦并截图，点击空白输入区，用新截图确认焦点，输入 `你好 niri`，再截图确认，勿保存」。预期两块屏都点在正确窗口，文本完整出现。点击和输入分别使用新截图。验收后将 `readOnly` 改回 `true`。
+4. 若窗口动作失败，请回传对应工具的错误文字及 `niri msg --json version` 输出。若启动时报 Python 或 socket 问题，可在项目根目录执行下方探针。若点偏，请回传工具名、`output`、图片宽高、点击像素坐标和预期落点，并附一张你愿意分享的测试窗口截图。
+
+```sh
+niri msg --json version
+niri msg --json outputs | jq 'map_values(.logical)'
+printf '%s\n' '{"operation":"probe","accessibility":true}' |
+  ~/.local/share/dsh-computer-use-archlinux/venv/bin/python helper/desktop.py
+```

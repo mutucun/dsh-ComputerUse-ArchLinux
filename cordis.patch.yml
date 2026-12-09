@@ -1,0 +1,7 @@
+- insert:
+    - id: computer-use
+      name: '@deepseek-ai/dsh-computer-use'
+    - id: computer-use-archlinux
+      name: dsh-computer-use-archlinux
+      config:
+        readOnly: true
