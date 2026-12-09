@@ -1,6 +1,10 @@
-# v0.5.0
+# v0.5.1
 
 面向 **Arch Linux**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
+
+## 修复
+
+- **显示服务器与合成器探测忽略显式配置**：`desktop: auto` 与 `compositor: auto` 只看环境变量，忽略了 `waylandDisplay`、`display`、`socketPath`。从 systemd 等未导出 `WAYLAND_DISPLAY` 的环境启动时会被误判为「无法探测」。现在显式配置优先。CI 首次运行即暴露了这个问题。
 
 ## 新增
 
@@ -12,7 +16,7 @@
 ## 验证
 
 - X11 隔离会话（headless Sway + `Xwayland :97`）全流程通过：识别、聚焦、窗口截图 640×420、中文输入、指针点击、AT-SPI 树与激活。
-- 34 个 TypeScript 测试、5 个 Python 测试、类型检查与 lint 通过。
+- 34 个 TypeScript 测试、5 个 Python 测试、类型检查与 lint 通过；在清空 `WAYLAND_DISPLAY`/`DISPLAY`/`NIRI_SOCKET` 的环境下同样通过（CI 等价）。
 
 ## 已知限制
 
@@ -25,5 +29,5 @@
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.5.0.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.5.1.tgz
 ```

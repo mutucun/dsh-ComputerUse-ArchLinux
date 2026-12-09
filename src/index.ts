@@ -33,14 +33,16 @@ export const inject = ['computerUse', 'tools', 'attachments']
 /** Pick the display server: an explicit setting, else Wayland when its socket exists. */
 export function detectDesktop(config: Config, env: NodeJS.ProcessEnv): 'wayland' | 'x11' {
   if (config.desktop !== 'auto') return config.desktop
-  if (env.WAYLAND_DISPLAY) return 'wayland'
+  // Explicit configuration wins: a session started outside the desktop shell may
+  // have neither variable exported even though the target is known.
+  if (config.waylandDisplay ?? env.WAYLAND_DISPLAY) return 'wayland'
   if (config.display ?? env.DISPLAY) return 'x11'
   throw new Error('Cannot detect the display server; set desktop to wayland or x11, or provide WAYLAND_DISPLAY or DISPLAY')
 }
 
 export function detectCompositor(config: Config, env: NodeJS.ProcessEnv): Compositor {
   if (config.compositor !== 'auto') return config.compositor
-  if (env.NIRI_SOCKET) return 'niri'
+  if (config.socketPath ?? env.NIRI_SOCKET) return 'niri'
   if (env.SWAYSOCK) return 'sway'
   if (env.HYPRLAND_INSTANCE_SIGNATURE) return 'hyprland'
   throw new Error('Cannot detect the compositor; set compositor to niri, sway or hyprland, or provide NIRI_SOCKET, SWAYSOCK or HYPRLAND_INSTANCE_SIGNATURE')

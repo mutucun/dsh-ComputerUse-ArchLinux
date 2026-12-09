@@ -2,6 +2,11 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.5.1
+
+- 修复 `desktop`/`compositor` 的 `auto` 探测忽略显式配置（`waylandDisplay`、`display`、`socketPath`）的问题。
+- 新增 CI（GitHub Actions）与变更日志。
+
 ## 0.5.0
 
 - 新增 X11 后端：`xdotool` 枚举与 XTest 输入、`import` 截图、`xprop` 读窗口属性、`xrandr` 取输出几何。
