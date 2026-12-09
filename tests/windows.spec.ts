@@ -72,7 +72,8 @@ it('maps Hyprland monitors and clients, keeping addresses reversible', async () 
   const commands = new Fixture(argv => argv.includes('monitors') ? monitors : clients)
   const layer = new HyprlandWindows(commands, Config({}))
   const state = await layer.state(new AbortController().signal)
-  expect(state.outputs['eDP-1']?.logical).toMatchObject({ width: 2048, height: 1280, scale: 1.25, transform: 'Normal' })
+  // 2048x1280 is the mode size; at scale 1.25 the layout rectangle is 1638.4x1024.
+  expect(state.outputs['eDP-1']?.logical).toMatchObject({ width: 1638.4, height: 1024, scale: 1.25, transform: 'Normal' })
   expect(state.windows.map(window => [window.app_id, window.is_focused, window.workspace_id]))
     .toEqual([['fixture', true, 1], ['float', false, 3]])
   expect(state.windows[0]?.layout).toMatchObject({ tile_pos_in_workspace_view: [10, 20], window_size: [700, 500] })
@@ -82,19 +83,41 @@ it('maps Hyprland monitors and clients, keeping addresses reversible', async () 
 })
 
 it('toggles Hyprland floating only when the current mode differs', async () => {
-  const commands = new Fixture(argv => argv.includes('monitors') ? monitors : clients)
+  const commands = new Fixture(argv => argv.includes('version') ? { tag: 'v0.57.2' } : argv.includes('monitors') ? monitors : clients)
   const layer = new HyprlandWindows(commands, Config({}))
   const signal = new AbortController().signal
   await layer.action({ windowId: addressId(clients[0]!.address), action: 'float' }, signal)
   await layer.action({ windowId: addressId(clients[1]!.address), action: 'float' }, signal)
   await layer.action({ windowId: addressId(clients[0]!.address), action: 'focus' }, signal)
   await layer.action({ windowId: addressId(clients[0]!.address), action: 'move', workspaceId: 3 }, signal)
+  const dispatches = commands.calls.filter(argv => argv[1] === 'dispatch').map(argv => argv[2])
+  expect(dispatches).toEqual([
+    `hl.dsp.window.float({ action = "enable", window = "address:${clients[0]!.address}" })`,
+    `hl.dsp.focus({ window = "address:${clients[0]!.address}" })`,
+    `hl.dsp.window.move({ workspace = 3, window = "address:${clients[0]!.address}" })`,
+  ])
+})
+
+it('falls back to keyword dispatchers on Hyprland releases before 0.57', async () => {
+  const commands = new Fixture(argv => argv.includes('version') ? { tag: 'v0.56.1' } : argv.includes('monitors') ? monitors : clients)
+  const layer = new HyprlandWindows(commands, Config({}))
+  const signal = new AbortController().signal
+  await layer.initialize(signal)
+  await layer.action({ windowId: addressId(clients[0]!.address), action: 'focus' }, signal)
+  await layer.action({ windowId: addressId(clients[0]!.address), action: 'move', workspaceId: 3 }, signal)
   const dispatches = commands.calls.filter(argv => argv[1] === 'dispatch').map(argv => argv.slice(2).join(' '))
   expect(dispatches).toEqual([
-    `togglefloating address:${clients[0]!.address}`,
     `focuswindow address:${clients[0]!.address}`,
     `movetoworkspace 3,address:${clients[0]!.address}`,
   ])
+})
+
+it('converts Hyprland physical mode sizes into logical output rectangles', async () => {
+  const scaled = [{ ...monitors[0]!, width: 3840, height: 2160, scale: 2 }]
+  const commands = new Fixture(argv => argv.includes('monitors') ? scaled : clients)
+  const layer = new HyprlandWindows(commands, Config({}))
+  const state = await layer.state(new AbortController().signal)
+  expect(state.outputs['eDP-1']?.logical).toMatchObject({ width: 1920, height: 1080, scale: 2 })
 })
 
 it('normalizes transforms and rejects unknown spellings', () => {

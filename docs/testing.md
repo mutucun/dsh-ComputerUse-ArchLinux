@@ -31,7 +31,24 @@ Sway 与 Hyprland 的窗口层此前只有夹具测试。2026-12-09 用 `tests/f
 
 该验收同时暴露并修复了两个缺陷：Sway 工作区名与输出字段的解析错误；以及缺少 UTF-8 locale 时 `wtype` 无法解码非 ASCII 文本（现在插件会在缺失时补 `LC_CTYPE=C.UTF-8`）。验收脚本刻意不设置任何 locale，以此证明兜底生效。
 
-Hyprland 仍未实测；它需要各自的真实会话。
+### Hyprland（进行中）
+
+`tests/fixtures/hyprland-acceptance.py` 搭建的隔离链路是 headless Sway → niri → Hyprland：Hyprland 0.57 要求 `xdg_wm_base` v6，而 sway 1.12 只提供 v5，因此由中间的 niri 提供，Hyprland 再在其中创建 `HEADLESS-1` 输出并移除宿主输出。
+
+2026-12-09 实测进度（Hyprland 0.57.2）：
+
+| 能力 | 结果 |
+| --- | --- |
+| 合成器识别、`niri_observe` | 通过（`hyprland`，`HEADLESS-1`，1 个窗口） |
+| 窗口聚焦 | 通过（`hl.dsp.focus({ window = ... })`） |
+| 窗口截图 | 通过（918×498） |
+| 键盘中文输入 | 通过（`你好 sway`） |
+| 指针点击 | 通过（计数器 +1）；修复前落点偏一半，根因是 `hyprctl monitors` 报物理尺寸而布局用逻辑尺寸 |
+| AT-SPI | 未通过：隔离链路里 `org.a11y.Status.IsEnabled` 为 false，注册表无法激活 |
+
+Hyprland 0.57 把关键字 dispatcher 换成了 Lua 表达式（`hl.dsp.focus(...)`、`hl.dsp.window.move(...)`、`hl.dsp.window.float(...)`）。插件现在按 `hyprctl -j version` 的版本号在 Lua 与旧式关键字之间切换。
+
+因此 Hyprland 目前**不对外声明支持**，README 仍标为实验性。AT-SPI 走的是 D-Bus，与合成器无关，已在 niri 与 Sway 上验证；这里失败属隔离会话缺少无障碍会话状态，需要在真实 Hyprland 桌面上补验。
 
 真实会话请按下列步骤各做一次，未通过前不要对外声明支持：
 

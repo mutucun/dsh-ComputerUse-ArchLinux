@@ -1,30 +1,29 @@
-# v0.3.1
+# v0.3.2
 
 面向 **Arch Linux + Wayland**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
 
 ## 修复
 
-- **键盘首字丢失**：`wtype` 创建虚拟键盘后，合成器异步应用键位表，首个按键常被丢弃。实测 Sway 1.12 无延迟时 5 次丢 3 次；加入 `keyboardSettleMs`（默认 150ms，即 `wtype -s 150`）后 5 次全部完整。
-- **非 ASCII 输入在缺少 locale 时静默失败**：`wtype` 用进程 locale 解码文本，没有 UTF-8 locale 时中文直接丢失。现在插件透传 `LANG`/`LC_ALL`/`LC_CTYPE`，都缺失时补 `LC_CTYPE=C.UTF-8`。
-- **Sway 解析错误**：工作区名是 `1` 且输出在独立的 `output` 字段（原按 niri 的 `output::num` 解析会得到 0 个窗口）；Sway 只把 `focused` 标在容器上，改为「含聚焦容器的工作区才算激活」。
+- **Hyprland 0.57 的 dispatcher**：该版本把关键字 dispatcher 换成 Lua 表达式，`hyprctl dispatch focuswindow address:0x...` 现在返回 exit 7。插件改为 `hl.dsp.focus({ window = ... })`、`hl.dsp.window.move({ workspace = N, window = ... })`、`hl.dsp.window.float({ action = "enable"|"disable", window = ... })`，并按 `hyprctl -j version` 在 Lua 与旧式关键字之间切换，0.56 及更早仍走旧路径。
+- **Hyprland 输出缩放**：`hyprctl monitors` 报的是模式分辨率（物理像素），而窗口布局与客户端几何是逻辑坐标。原实现直接使用物理尺寸，在 `scale = 2` 的输出上点击会偏移整整一半。现在按 `width / scale` 计算逻辑矩形。
 
-## 新增验证
+## 验证
 
-- 新增 `tests/fixtures/sway-acceptance.py`：在隔离的无头 Sway 会话中跑完整工具流程，不触碰操作者的桌面。
-- Sway 1.12 实测全部通过：合成器识别、`niri_observe`、`con_id` 聚焦、窗口截图（1920×1053）、中文输入（`你好 sway` 完整到达）、指针点击（计数器 +1）、AT-SPI 树与控件激活（再 +1）。
-- 编译、类型检查、lint、25 个 TypeScript 测试、5 个 Python 测试通过。
+- 隔离链路 headless Sway → niri → Hyprland（Hyprland 0.57 需要 `xdg_wm_base` v6，sway 1.12 只给 v5，由中间 niri 提供）。
+- Hyprland 实测通过：识别为 `hyprland`、`niri_observe`、聚焦、窗口截图、中文输入 `你好 sway`、指针点击（计数器 +1）。
+- AT-SPI 在该隔离链路未通过（`org.a11y.Status.IsEnabled` 为 false），需真实桌面补验。
+- 编译、类型检查、lint、27 个 TypeScript 测试、5 个 Python 测试通过。
 
 ## 已知限制
 
-- Hyprland 仍未在真实会话验收，仅夹具测试。
-- Sway 的验收在隔离无头会话完成，未在物理多显示器 Sway 桌面上验证缩放与多屏坐标。
-- GNOME、KDE、X11 未支持；GNOME/KDE 需要 portal `RemoteDesktop` 与 `ScreenCast`，属独立后端。
+- Hyprland 仍为实验性：AT-SPI 未验证，物理多屏与缩放组合未覆盖。
+- Sway 的验收在隔离无头会话完成，未在物理多显示器桌面上验证。
+- GNOME、KDE、X11 未支持。
 - 工具名沿用 `niri_*`。
-- 拖拽、滚动未做实机验收。
 
 ## 升级
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.1.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.2.tgz
 ```

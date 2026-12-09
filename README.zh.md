@@ -28,7 +28,7 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 | --- | --- |
 | niri | 实机验收通过 |
 | Sway | 已在隔离无头 Sway 1.12 会话完整验收（识别、截图、聚焦、中文输入、点击、AT-SPI） |
-| Hyprland | 已实现，仅夹具测试，未在真实会话验收 |
+| Hyprland | 隔离链路已验证识别、聚焦、截图、中文输入与点击；AT-SPI 未验证 |
 | GNOME / KDE / X11 | 未支持 |
 
 `compositor` 默认 `auto`，按 `NIRI_SOCKET`、`SWAYSOCK`、`HYPRLAND_INSTANCE_SIGNATURE` 判断。截图与输入走 wlroots 系的虚拟指针/键盘协议和 `grim`，因此需要合成器暴露这些协议。工具名沿用 `niri_*`，在 Sway、Hyprland 上含义相同。
