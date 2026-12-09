@@ -31,6 +31,8 @@ export function idAddress(id: number): string {
 
 export class HyprlandWindows implements WindowLayer {
   readonly name = 'hyprland'
+  /** Hyprland 0.57 replaced keyword dispatchers with Lua expressions. */
+  private luaDispatchers = true
   constructor(private readonly commands: Commands, private readonly config: Config) {}
 
   private async json(args: string[], signal: AbortSignal): Promise<unknown> {
@@ -63,31 +65,46 @@ export class HyprlandWindows implements WindowLayer {
     }
     return {
       windows, workspaces,
+      // hyprctl reports the mode resolution, which is physical; layout and client
+      // geometry are logical, so the output rectangle must be divided by the scale.
       outputs: Object.fromEntries(monitors.map(monitor => [monitor.name, { logical: {
-        x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height,
+        x: monitor.x, y: monitor.y, width: monitor.width / monitor.scale, height: monitor.height / monitor.scale,
         scale: monitor.scale, transform: transformName(monitor.transform),
       } }])),
     }
   }
 
   async initialize(signal: AbortSignal): Promise<void> {
-    z.object({}).passthrough().parse(await this.json(['version'], signal))
+    const version = z.object({ tag: z.string().optional(), version: z.string().optional() }).passthrough()
+      .parse(await this.json(['version'], signal))
+    const match = /(\d+)\.(\d+)/u.exec(version.tag ?? version.version ?? '')
+    if (match) this.luaDispatchers = Number(match[1]) > 0 || Number(match[2]) >= 57
   }
 
   async action(request: WindowRequest, signal: AbortSignal): Promise<void> {
     const address = `address:${idAddress(request.windowId)}`
-    const dispatch = (command: string): Promise<string> => this.commands.run([this.config.hyprctlCommand, 'dispatch', command, address], signal)
-    if (request.action === 'focus') return void await dispatch('focuswindow')
+    const dispatch = (expression: string, ...legacy: string[]): Promise<string> => this.commands.run(
+      this.luaDispatchers
+        ? [this.config.hyprctlCommand, 'dispatch', expression]
+        : [this.config.hyprctlCommand, 'dispatch', ...legacy],
+      signal,
+    )
+    if (request.action === 'focus') return void await dispatch(`hl.dsp.focus({ window = "${address}" })`, 'focuswindow', address)
     if (request.action === 'move') {
       if (request.workspaceId === undefined) throw new Error('A current workspaceId is required for move')
-      return void await this.commands.run([this.config.hyprctlCommand, 'dispatch', 'movetoworkspace',
-        `${request.workspaceId},${address}`], signal)
+      return void await dispatch(
+        `hl.dsp.window.move({ workspace = ${request.workspaceId}, window = "${address}" })`,
+        'movetoworkspace', `${request.workspaceId},${address}`,
+      )
     }
     const window = (await this.state(signal)).windows.find(item => item.id === request.windowId)
     const floating = (await this.json(['clients'], signal)) as { address?: string; floating?: boolean }[]
     const current = floating.find(client => client.address === idAddress(request.windowId))
     if (window === undefined || current === undefined) throw new Error('Window is no longer managed by Hyprland')
     if (current.floating === (request.action === 'float')) return
-    await dispatch('togglefloating')
+    await dispatch(
+      `hl.dsp.window.float({ action = "${request.action === 'float' ? 'enable' : 'disable'}", window = "${address}" })`,
+      'togglefloating', address,
+    )
   }
 }

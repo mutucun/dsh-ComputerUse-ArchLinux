@@ -32,7 +32,8 @@ export async function apply(ctx) {
 
     const observe = (await call(ctx, 'niri_observe', {})).value.data
     record('observe', { provider: ctx.computerUse.providerName, outputs: Object.keys(observe.outputs), windows: observe.windows.length })
-    if (ctx.computerUse.providerName !== 'sway') throw new Error(`expected sway provider, got ${ctx.computerUse.providerName}`)
+    const expectedProvider = process.env.SWAY_ACCEPTANCE_PROVIDER ?? 'sway'
+    if (ctx.computerUse.providerName !== expectedProvider) throw new Error(`expected ${expectedProvider} provider, got ${ctx.computerUse.providerName}`)
 
     const window = observe.windows.find(item => item.app_id === 'dsh-niri-fixture') ?? observe.windows[0]
     if (!window) throw new Error('fixture window not found')
@@ -55,7 +56,8 @@ export async function apply(ctx) {
     const button = JSON.parse(process.env.SWAY_ACCEPTANCE_BUTTON)
     await call(ctx, 'niri_input', { snapshotId: shot2.value.data.snapshotId, action: { kind: 'click', x: button[0], y: button[1] } })
     await delay(600)
-    record('click', { count: JSON.parse(readFileSync(`${root}/app/state.json`, 'utf8')).count })
+    const clicked = JSON.parse(readFileSync(`${root}/app/state.json`, 'utf8'))
+    record('click', { count: clicked.count, button: clicked.button, pointer: clicked.pointer_events, sent: button, image: [shot2.value.data.width, shot2.value.data.height] })
 
     const tree = (await call(ctx, 'niri_accessibility', { windowId: window.id })).value.data
     const node = tree.nodes.find(item => item.name === 'Increment counter' && item.actions.length > 0)
