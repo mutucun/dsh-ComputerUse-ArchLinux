@@ -206,7 +206,8 @@ def window_action(action):
 
 
 def main(request):
-    same_compositor()
+    if request.get("platform") != "x11":
+        same_compositor()
     if request["operation"] == "check":
         return {"matched": True}
     if request["operation"] == "probe":
