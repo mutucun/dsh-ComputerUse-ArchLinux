@@ -6,20 +6,21 @@ A native DeepSeek Harness plugin for the current niri desktop. It discovers wind
 
 ## Install
 
-Run from the local niri session. System prerequisites are `niri`, `grim`, `wtype` and Python 3. The default configuration also needs `python-gobject` and `at-spi2-core`. Set `accessibility: false` in the profile patch if you want to use screenshots and input without the accessibility stack. Create the virtual environment with the system Python so it can import the distribution’s GI bindings.
+Run from the local niri session. Install the system packages once:
 
 ```sh
-python3 -m venv --system-site-packages ~/.local/share/dsh-computer-use-archlinux/venv
-~/.local/share/dsh-computer-use-archlinux/venv/bin/python -m pip install 'python-wayland==1.0.0'
+sudo pacman -S --needed niri grim wtype python-gobject at-spi2-core
 ```
 
-Run the install command from the directory containing the prebuilt tarball. In the local checkout it is under `release/`. To build the tarball from source, use `pnpm install --frozen-lockfile` followed by `pnpm pack --pack-destination .`.
+`python-gobject` and `at-spi2-core` serve the accessibility tools; skip them and set `accessibility: false` if you only need screenshots and pointer input. The helper also needs `python-wayland`, which Arch does not package and system `pip` refuses to install (PEP 668). On first start the plugin creates its own virtual environment under `~/.local/share/dsh-computer-use-archlinux/venv`, installs `python-wayland==1.0.0` from PyPI and reuses it afterwards, so that first start needs network access. Set `pipIndexUrl` to use a mirror, or `autoProvision: false` to manage the environment yourself.
+
+Install the prebuilt tarball from the directory that contains it. In this checkout it is under `release/`. To build it from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.
 
 ```sh
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.1.0.tgz"
+dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 ```
 
-Add a profile patch with `id: computer-use-archlinux` with `config.pythonCommand` set to the virtual environment’s **absolute** Python path. Keep `readOnly: true` for initial setup. See the [configuration example](README.zh.md#配置) and [settings reference](docs/configuration.md). Restart the chosen profile in the niri session.
+Restart the profile in the niri session. `pythonCommand` defaults to `auto`, so no Python path is needed. Keep `readOnly: true` for the first start and enable input afterwards. See the [configuration example](README.zh.md#配置) and [settings reference](docs/configuration.md).
 
 ## Tools
 

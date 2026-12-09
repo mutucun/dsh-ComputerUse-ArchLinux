@@ -1,31 +1,34 @@
-# v0.1.0
+# v0.2.0
 
-首个预览版。面向 **Arch Linux + niri 26.04**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
+第二个预览版。面向 **Arch Linux + niri 26.04**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
 
-## 包含
+## 新增
 
-- 六个原生工具：`niri_observe`、`niri_capture`、`niri_window`、`niri_input`、`niri_accessibility`、`niri_activate`。
-- 窗口枚举、稳定工作区 ID、显示器逻辑几何与缩放。
-- `grim` 截图经 DSH 附件交给视觉模型；截图引用单次使用，输入前重新观察。
-- Wayland 虚拟鼠标与 `wtype` 键盘输入：移动、点击、拖拽、滚动、按键、文字。
-- 有界 AT-SPI 树与已声明动作的激活。
-- 默认 `readOnly: true`；窗口动作通过 niri IPC socket 发送并校验回执。
+- **安装后无需手动配置 Python。** `pythonCommand` 默认改为 `auto`：依次尝试自管虚拟环境、系统 `python3`，都不可用时自动创建 `~/.local/share/dsh-computer-use-archlinux/venv` 并安装 `python-wayland==1.0.0`，之后复用。
+- 新增 `autoProvision`（默认开）、`dataDir`、`pipIndexUrl`（镜像）、`provisionTimeoutMs`。
+- 显式指定的 `pythonCommand` 仍按原样使用，不会被静默替换；不可用时报出可操作的错误。
+- 自动准备失败时保留真实命令错误，不带着半成品环境继续启动。
 
 ## 已验证
 
-- Arch Linux + niri `26.04 (8ed0da4)`、DSH `0.2.2-rc.5`、两块 125% 缩放屏幕（`eDP-1`、`DP-1`）。
-- 两块屏均完成截图、聚焦、点击、中文输入和再次观察。
-- 编译、类型检查、lint、11 个 TypeScript 测试、5 个 Python 测试通过。
-- 预构建包在临时 Web profile 安装加载，注册 6 个工具，`niri_observe` 返回两块显示器且 `readOnly: true`。
+- 自动准备在真实环境跑通：全新数据目录 9.4 秒内建好环境并注册 6 个工具，`niri_observe` 返回 `DP-1`、`eDP-1`。
+- 二次启动 4.8 秒完成，`venv` 未被改写，未重复安装。
+- 编译、类型检查、lint、18 个 TypeScript 测试、5 个 Python 测试通过。
+- 实机验收沿用 v0.1.0：两块 125% 缩放屏幕完成截图、聚焦、点击、中文输入和再次观察。
 
 ## 已知限制
 
 - 仅支持 niri；其他 Wayland 合成器和 X11 尚未适配。
-- 拖拽、滚动、AT-SPI 控件动作已实现，但未包含本次实机验收。
+- 首次启动需要网络；离线环境需自行建环境并指定 `pythonCommand`。
+- 拖拽、滚动、AT-SPI 控件动作已实现，但未包含实机验收。
 - 平铺窗口常缺位置坐标，窗口级截图可能失败，可改用 `area: output` 或 AT-SPI。
-- 整屏截图包含其他窗口，整屏坐标可点击到它们。
 - 未移植上游依赖宿主补丁的 TypeScript-only 模式。
 
-## 安装
+## 升级
 
-见 [README.zh.md](README.zh.md#安装)。本 Release 附带 `dsh-computer-use-archlinux-0.1.0.tgz`。
+```sh
+dsh plugin --profile web remove dsh-computer-use-archlinux
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.2.0.tgz
+```
+
+安装后重启 DSH。已有配置中显式写死的 `pythonCommand` 会继续生效，可改为 `auto` 以启用自动准备。

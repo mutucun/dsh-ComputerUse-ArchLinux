@@ -10,6 +10,10 @@ export interface Config {
   grimCommand: string
   wtypeCommand: string
   pythonCommand: string
+  autoProvision: boolean
+  dataDir?: string
+  pipIndexUrl?: string
+  provisionTimeoutMs: number
   socketPath?: string
   waylandDisplay?: string
   runtimeDir?: string
@@ -36,7 +40,10 @@ export const Config = s.object({
   niriCommand: command('niri'),
   grimCommand: command('grim'),
   wtypeCommand: command('wtype'),
-  pythonCommand: command('python3'),
+  pythonCommand: command('auto'),
+  autoProvision: s.boolean().default(true),
+  dataDir: s.string(), pipIndexUrl: s.string(),
+  provisionTimeoutMs: duration(180_000),
   socketPath: s.string(), waylandDisplay: s.string(), runtimeDir: s.string(), dbusAddress: s.string(),
   accessibility: s.boolean().default(true),
   allowedAppIds: s.array(String).default([]),

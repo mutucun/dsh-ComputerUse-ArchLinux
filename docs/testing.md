@@ -22,7 +22,7 @@ DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:deskto
 
 其中一次会话出现焦点回到浏览器、首字漏输。操作者确认这是自己当时手动操作桌面造成的，不是插件行为；另一次会话直接完成，没有出现该现象。拖拽、滚动和 AT-SPI 控件激活未包含在这次实机验收中。
 
-复测时先按[安装说明](../README.zh.md#安装)准备插件、系统 Python 虚拟环境和视觉模型，再打开一个可丢弃的图形编辑器文档。
+复测时先按[安装说明](../README.zh.md#安装)装好系统包和插件（首次启动会自动准备 Python 环境），再用支持图像的模型打开一个可丢弃的图形编辑器文档。
 
 1. 以 `readOnly: true` 启动 DSH。在对话中发「用 `niri_observe` 列出窗口 ID、显示器和 `readOnly`。只观察」。预期列出 `eDP-1`、`DP-1` 和对应的 `logical.scale: 1.25`，并显示 `readOnly: true`。
 2. 把测试编辑器放在第一块屏上，请 DSH 对它调用 `niri_capture`，指定 `area: output`。预期结果卡片显示该屏图像并给出 `snapshotId`、宽、高和输出名。第二块屏重复，输出名和图片应对应。请在没有敏感窗口的桌面上操作。
@@ -33,5 +33,5 @@ DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:deskto
 niri msg --json version
 niri msg --json outputs | jq 'map_values(.logical)'
 printf '%s\n' '{"operation":"probe","accessibility":true}' |
-  ~/.local/share/dsh-computer-use-archlinux/venv/bin/python helper/desktop.py
+  ${XDG_DATA_HOME:-$HOME/.local/share}/dsh-computer-use-archlinux/venv/bin/python helper/desktop.py
 ```

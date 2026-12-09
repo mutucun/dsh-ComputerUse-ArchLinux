@@ -6,25 +6,32 @@
 
 ## 安装
 
-系统需要 `niri`、`grim`、`wtype` 和 Python 3。默认开启 AT-SPI，启动还需要 `python-gobject` 和 `at-spi2-core`。只使用截图和坐标输入时，可在 profile 配置中设 `accessibility: false`。用 Arch 的系统 Python 建立虚拟环境，以便继承系统安装的 GI。
+在 niri 会话里先装系统包：
 
 ```sh
-/usr/bin/python3 -m venv --system-site-packages ~/.local/share/dsh-computer-use-archlinux/venv
-~/.local/share/dsh-computer-use-archlinux/venv/bin/python -m pip install 'python-wayland==1.0.0'
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.1.0.tgz"
+sudo pacman -S --needed niri grim wtype python-gobject at-spi2-core
 ```
 
-安装命令从安装包所在目录运行。本地交付的安装包位于 `release/`。从源码构建安装包可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。
+`python-gobject` 和 `at-spi2-core` 供无障碍工具使用；只要截图和坐标输入时可跳过，并设 `accessibility: false`。后端还需要 `python-wayland`，Arch 没有这个包，系统 `pip` 又被 PEP 668 拦住。首次启动时插件会在 `~/.local/share/dsh-computer-use-archlinux/venv` 自建虚拟环境、从 PyPI 安装 `python-wayland==1.0.0`，之后直接复用，因此**首次启动需要联网**。可用 `pipIndexUrl` 换镜像，或用 `autoProvision: false` 自行管理环境。
+
+从安装包所在目录执行安装。本地交付的安装包位于 `release/`；从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。
+
+```sh
+dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
+```
+
+从 niri 会话重启 DSH。`pythonCommand` 默认为 `auto`，无需填写 Python 路径。首次保持 `readOnly: true`，确认可用后再开启输入。
 
 ## 配置
 
-把下面条目加入 `$DSH_HOME/profiles/web/cordis.patch.yml`，默认的 `DSH_HOME` 是 `~/.dsh`。已有同 ID 的条目时编辑它。将 `pythonCommand` 换成上一步虚拟环境中 Python 的绝对路径。
+默认不需要任何配置。要调整行为时，把下面条目加入 `$DSH_HOME/profiles/web/cordis.patch.yml`（默认 `DSH_HOME` 为 `~/.dsh`），已有同 ID 条目时编辑它：
 
 ```yaml
 - id: computer-use-archlinux
   config:
-    pythonCommand: /home/your-user/.local/share/dsh-computer-use-archlinux/venv/bin/python
-    readOnly: true
+    readOnly: false
+    # pipIndexUrl: https://pypi.tuna.tsinghua.edu.cn/simple
+    # pythonCommand: /自定义/解释器/bin/python
 ```
 
 从 niri 会话重启 DSH。初次用 `niri_observe` 确认能列出窗口和显示器，再用 `niri_capture` 取图。应用窗口位置缺失时，可指定 `area: output` 截取它所在的显示器。要操作真实桌面，在配置中设 `readOnly: false`。建议按[实机步骤](docs/testing.md#物理桌面手动验收)先在临时应用中验证。

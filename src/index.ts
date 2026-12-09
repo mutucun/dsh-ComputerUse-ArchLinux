@@ -9,6 +9,7 @@ import type {} from '@deepseek-ai/dsh-tools'
 import { Config } from './config.ts'
 import { LocalCommands } from './commands.ts'
 import { NiriBackend } from './backend.ts'
+import { resolvePython } from './python.ts'
 import { createTools } from './tools.ts'
 
 export { Config } from './config.ts'
@@ -66,7 +67,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         await subprocess.await()
         const runtime = local.get('subprocess')
         if (runtime === undefined) throw new Error('Niri local subprocess provider did not activate')
-        backend = new NiriBackend(new LocalCommands(runtime, config, env), config, inner.attachments)
+        const commands = new LocalCommands(runtime, config, env)
+        const python = await resolvePython({ config, commands, env: process.env, signal: lifetime.signal })
+        backend = new NiriBackend(commands, config, inner.attachments, python.command)
         const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(config.commandTimeoutMs)])
         await backend.initialize(signal)
         signal.throwIfAborted()

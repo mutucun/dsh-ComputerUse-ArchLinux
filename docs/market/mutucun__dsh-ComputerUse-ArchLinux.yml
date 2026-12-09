@@ -4,4 +4,4 @@ category: tools
 description:
   en: 'Adds niri desktop observation and control to DeepSeek Harness on Arch Linux with screenshots, Wayland input, and AT-SPI actions.'
   zh: '让 DeepSeek Harness 在 Arch Linux 的 niri 桌面上观察窗口、截图、发送 Wayland 输入并执行 AT-SPI 控件动作。'
-tarball: https://github.com/mutucun/dsh-ComputerUse-ArchLinux/releases/download/v0.1.0/dsh-computer-use-archlinux-0.1.0.tgz
+tarball: https://github.com/mutucun/dsh-ComputerUse-ArchLinux/releases/download/v0.2.0/dsh-computer-use-archlinux-0.2.0.tgz

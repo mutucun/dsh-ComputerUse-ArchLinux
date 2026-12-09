@@ -36,7 +36,7 @@ export class NiriBackend {
   private readonly snapshots = new Map<z.infer<typeof SnapshotId>, Snapshot>()
   private capabilities: z.infer<typeof Probe> | undefined
   private readonly helperPath = fileURLToPath(new URL('../helper/desktop.py', import.meta.url))
-  constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore) {
+  constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore, private readonly python: string) {
     this.queue = new DesktopQueue(config.maxPendingCalls, config.commandTimeoutMs)
   }
 
@@ -190,7 +190,7 @@ export class NiriBackend {
   private allowed(app: string | null): boolean { return this.config.allowedAppIds.length === 0 || (app !== null && this.config.allowedAppIds.includes(app)) }
   private writable(): void { if (this.config.readOnly.get()) throw new Error('Niri is read-only; enable input in trusted plugin Settings first') }
   private async helper(request: object, signal: AbortSignal): Promise<unknown> {
-    return JSON.parse(await this.commands.run([this.config.pythonCommand, this.helperPath], signal, JSON.stringify(request)))
+    return JSON.parse(await this.commands.run([this.python, this.helperPath], signal, JSON.stringify(request)))
   }
   private accessibilityRequest(frame: Frame) {
     if (!this.config.accessibility) throw new Error('Accessibility is disabled in this deployment')
