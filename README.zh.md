@@ -27,7 +27,7 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 | 合成器 | 状态 |
 | --- | --- |
 | niri | 实机验收通过 |
-| Sway | 已实现，仅夹具测试，未在真实会话验收 |
+| Sway | 已在隔离无头 Sway 1.12 会话完整验收（识别、截图、聚焦、中文输入、点击、AT-SPI） |
 | Hyprland | 已实现，仅夹具测试，未在真实会话验收 |
 | GNOME / KDE / X11 | 未支持 |
 

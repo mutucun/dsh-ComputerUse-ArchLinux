@@ -48,6 +48,12 @@ export function sessionEnvironment(config: Config, env: NodeJS.ProcessEnv, compo
   const bus = config.dbusAddress ?? env.DBUS_SESSION_BUS_ADDRESS
   if (!display || !runtime || !isAbsolute(runtime)) throw new Error('Set waylandDisplay/WAYLAND_DISPLAY and absolute runtimeDir/XDG_RUNTIME_DIR')
   const session: Record<string, string> = { WAYLAND_DISPLAY: display, XDG_RUNTIME_DIR: runtime, ...(bus ? { DBUS_SESSION_BUS_ADDRESS: bus } : {}) }
+  // wtype decodes text with the process locale: without a UTF-8 locale non-ASCII input fails silently.
+  for (const key of ['LANG', 'LC_ALL', 'LC_CTYPE'] as const) {
+    const value = env[key]
+    if (value) session[key] = value
+  }
+  if (session.LANG === undefined && session.LC_ALL === undefined && session.LC_CTYPE === undefined) session.LC_CTYPE = 'C.UTF-8'
   if (compositor === 'niri') {
     const socket = config.socketPath ?? env.NIRI_SOCKET
     if (!socket || !isAbsolute(socket)) throw new Error('Set an absolute socketPath or NIRI_SOCKET for the target niri session')
