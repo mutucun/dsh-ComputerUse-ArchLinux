@@ -2,6 +2,6 @@ url: https://github.com/mutucun/dsh-ComputerUse-ArchLinux
 name: mutucun/dsh-ComputerUse-ArchLinux
 category: tools
 description:
-  en: 'Adds niri desktop observation and control to DeepSeek Harness on Arch Linux with screenshots, Wayland input, and AT-SPI actions.'
-  zh: '让 DeepSeek Harness 在 Arch Linux 的 niri 桌面上观察窗口、截图、发送 Wayland 输入并执行 AT-SPI 控件动作。'
-tarball: https://github.com/mutucun/dsh-ComputerUse-ArchLinux/releases/download/v0.2.0/dsh-computer-use-archlinux-0.2.0.tgz
+  en: 'Adds Wayland desktop observation and control to DeepSeek Harness on Arch Linux: screenshots, pointer and keyboard input, and AT-SPI actions, with a verified niri window layer and experimental Sway and Hyprland layers.'
+  zh: '让 DeepSeek Harness 在 Arch Linux 的 Wayland 桌面上观察窗口、截图、发送鼠标键盘输入并执行 AT-SPI 控件动作；niri 窗口层已实机验证，Sway 与 Hyprland 为实验性支持。'
+tarball: https://github.com/mutucun/dsh-ComputerUse-ArchLinux/releases/download/v0.3.0/dsh-computer-use-archlinux-0.3.0.tgz

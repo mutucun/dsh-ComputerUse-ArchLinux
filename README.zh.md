@@ -22,6 +22,17 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 
 从 niri 会话重启 DSH。`pythonCommand` 默认为 `auto`，无需填写 Python 路径。首次保持 `readOnly: true`，确认可用后再开启输入。
 
+## 支持的合成器
+
+| 合成器 | 状态 |
+| --- | --- |
+| niri | 实机验收通过 |
+| Sway | 已实现，仅夹具测试，未在真实会话验收 |
+| Hyprland | 已实现，仅夹具测试，未在真实会话验收 |
+| GNOME / KDE / X11 | 未支持 |
+
+`compositor` 默认 `auto`，按 `NIRI_SOCKET`、`SWAYSOCK`、`HYPRLAND_INSTANCE_SIGNATURE` 判断。截图与输入走 wlroots 系的虚拟指针/键盘协议和 `grim`，因此需要合成器暴露这些协议。工具名沿用 `niri_*`，在 Sway、Hyprland 上含义相同。
+
 ## 配置
 
 默认不需要任何配置。要调整行为时，把下面条目加入 `$DSH_HOME/profiles/web/cordis.patch.yml`（默认 `DSH_HOME` 为 `~/.dsh`），已有同 ID 条目时编辑它：

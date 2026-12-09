@@ -20,7 +20,18 @@ Install the prebuilt tarball from the directory that contains it. In this checko
 dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 ```
 
-Restart the profile in the niri session. `pythonCommand` defaults to `auto`, so no Python path is needed. Keep `readOnly: true` for the first start and enable input afterwards. See the [configuration example](README.zh.md#配置) and [settings reference](docs/configuration.md).
+Restart the profile in the niri session. `pythonCommand` defaults to `auto`, so no Python path is needed. Keep `readOnly: true` for the first start and enable input afterwards.
+
+## Supported compositors
+
+| Compositor | Status |
+| --- | --- |
+| niri | Verified on a real session |
+| Sway | Implemented, fixture-tested only, not yet verified live |
+| Hyprland | Implemented, fixture-tested only, not yet verified live |
+| GNOME / KDE / X11 | Not supported |
+
+`compositor` defaults to `auto` and is detected from `NIRI_SOCKET`, `SWAYSOCK` or `HYPRLAND_INSTANCE_SIGNATURE`. Capture and input use the wlroots virtual pointer and keyboard protocols plus `grim`, so the compositor must expose them. Tool names keep the `niri_` prefix and mean the same on Sway and Hyprland. See the [configuration example](README.zh.md#配置) and [settings reference](docs/configuration.md).
 
 ## Tools
 

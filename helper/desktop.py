@@ -17,17 +17,22 @@ def cancel(_signum, _frame):
     raise InterruptedError("Desktop command cancelled")
 
 
+def peer(path):
+    """Process identity behind one Unix socket."""
+    with socket.socket(socket.AF_UNIX) as client:
+        client.connect(path)
+        return struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+
+
 def same_compositor():
-    """Refuse input when the IPC and Wayland sockets belong to different processes."""
+    """Refuse input when an advertised IPC socket and the Wayland socket differ in owner."""
     display = os.environ["WAYLAND_DISPLAY"]
     display = display if os.path.isabs(display) else os.path.join(os.environ["XDG_RUNTIME_DIR"], display)
-    peers = []
-    for path in [os.environ["NIRI_SOCKET"], display]:
-        with socket.socket(socket.AF_UNIX) as client:
-            client.connect(path)
-            peers.append(struct.unpack("3i", client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)))
-    if peers[0] != peers[1]:
-        raise RuntimeError("NIRI_SOCKET and WAYLAND_DISPLAY do not belong to the same compositor")
+    expected = peer(display)
+    for variable in ("NIRI_SOCKET", "SWAYSOCK"):
+        path = os.environ.get(variable)
+        if path and peer(path) != expected:
+            raise RuntimeError(f"{variable} and WAYLAND_DISPLAY do not belong to the same compositor")
 
 
 def wayland_session():

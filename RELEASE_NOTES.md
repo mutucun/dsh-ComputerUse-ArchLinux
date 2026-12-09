@@ -1,34 +1,33 @@
-# v0.2.0
+# v0.3.0
 
-第二个预览版。面向 **Arch Linux + niri 26.04**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
+第三个预览版。面向 **Arch Linux + niri 26.04**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
 
 ## 新增
 
-- **安装后无需手动配置 Python。** `pythonCommand` 默认改为 `auto`：依次尝试自管虚拟环境、系统 `python3`，都不可用时自动创建 `~/.local/share/dsh-computer-use-archlinux/venv` 并安装 `python-wayland==1.0.0`，之后复用。
-- 新增 `autoProvision`（默认开）、`dataDir`、`pipIndexUrl`（镜像）、`provisionTimeoutMs`。
-- 显式指定的 `pythonCommand` 仍按原样使用，不会被静默替换；不可用时报出可操作的错误。
-- 自动准备失败时保留真实命令错误，不带着半成品环境继续启动。
+- **窗口层接缝**：窗口枚举与语义动作从 niri 专属实现中拆出，niri 行为保持不变。
+- **Sway 支持**：`swaymsg` 读取输出、工作区与容器树，按 `con_id` 执行聚焦、浮动、平铺与移动。
+- **Hyprland 支持**：`hyprctl -j` 读取显示器与客户端，按十六进制地址执行 `focuswindow`、`movetoworkspace`、按需 `togglefloating`。
+- 新增 `compositor`（`auto`/`niri`/`sway`/`hyprland`）、`swayCommand`、`hyprctlCommand`。
+- 合成器校验泛化：`NIRI_SOCKET` 或 `SWAYSOCK` 与 Wayland socket 必须属于同一进程；缺失时跳过该检查。
+- 截图与输入仍共用 wlroots 虚拟指针/键盘与 `grim`；缺少所需协议时启动即失败，不静默降级。
 
 ## 已验证
 
-- 自动准备在真实环境跑通：全新数据目录 9.4 秒内建好环境并注册 6 个工具，`niri_observe` 返回 `DP-1`、`eDP-1`。
-- 二次启动 4.8 秒完成，`venv` 未被改写，未重复安装。
+- niri：接缝重构后实机回归通过，6 个工具注册、`niri_observe` 返回 `DP-1`/`eDP-1` 与 11 个窗口，`readOnly: true`。
+- Sway / Hyprland：7 个夹具测试覆盖树解析、坐标换算、动作参数、地址往返与变换归一化。
 - 编译、类型检查、lint、18 个 TypeScript 测试、5 个 Python 测试通过。
-- 实机验收沿用 v0.1.0：两块 125% 缩放屏幕完成截图、聚焦、点击、中文输入和再次观察。
 
 ## 已知限制
 
-- 仅支持 niri；其他 Wayland 合成器和 X11 尚未适配。
-- 首次启动需要网络；离线环境需自行建环境并指定 `pythonCommand`。
-- 拖拽、滚动、AT-SPI 控件动作已实现，但未包含实机验收。
-- 平铺窗口常缺位置坐标，窗口级截图可能失败，可改用 `area: output` 或 AT-SPI。
-- 未移植上游依赖宿主补丁的 TypeScript-only 模式。
+- Sway 与 Hyprland **未在真实会话验收**，仅夹具测试。
+- GNOME、KDE、X11 未支持；GNOME/KDE 需要 portal `RemoteDesktop` 与 `ScreenCast`，属独立后端。
+- 工具名沿用 `niri_*`。
+- 首次启动需要网络（自动准备 Python 环境）。
+- 拖拽、滚动、AT-SPI 控件动作未做实机验收。
 
 ## 升级
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.2.0.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.0.tgz
 ```
-
-安装后重启 DSH。已有配置中显式写死的 `pythonCommand` 会继续生效，可改为 `auto` 以启用自动准备。

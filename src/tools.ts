@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { NiriBackend, Input, SnapshotId } from './backend.ts'
+import { DesktopBackend, Input, SnapshotId } from './backend.ts'
 
 const Id = z.number().int().nonnegative().safe()
 const Image = z.object({ attachmentId: z.string(), mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
@@ -30,7 +30,7 @@ export function renderResult(value: unknown): ContentBlock[] {
  * @param backend - one provider-owned implementation.
  * @returns definitions ready for effect-owned registration.
  */
-export function createTools(backend: NiriBackend): ToolDefinition[] {
+export function createTools(backend: DesktopBackend): ToolDefinition[] {
   function tool<T extends z.ZodType>(name: string, description: string, parameters: T,
     body: (args: z.infer<T>, exec: ToolRunContext, signal: AbortSignal) => Promise<unknown>, image = false): ToolDefinition {
     return {

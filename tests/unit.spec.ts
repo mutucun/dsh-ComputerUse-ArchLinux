@@ -47,8 +47,9 @@ it('invalidates metadata fingerprints when focus, PID, app identity or output ge
 it('keeps session selection explicit and accepts literal non-shell input', () => {
   expect(() => Config({ niriCommand: ' ' })).toThrow()
   expect(() => Config({ maxOutputBytes: Infinity })).toThrow()
-  expect(() => sessionEnvironment(Config({}), {})).toThrow('NIRI_SOCKET')
-  const env = sessionEnvironment(Config({ socketPath: '/run/niri.sock', runtimeDir: '/run/test', waylandDisplay: 'wayland-test' }), {})
+  expect(() => sessionEnvironment(Config({ waylandDisplay: 'wayland-1', runtimeDir: '/run/test' }), {}, 'niri')).toThrow('NIRI_SOCKET')
+  expect(() => sessionEnvironment(Config({ runtimeDir: '/run/test' }), {}, 'niri')).toThrow('WAYLAND_DISPLAY')
+  const env = sessionEnvironment(Config({ socketPath: '/run/niri.sock', runtimeDir: '/run/test', waylandDisplay: 'wayland-test' }), {}, 'niri')
   expect(env.NIRI_SOCKET).toBe('/run/niri.sock')
   expect(Input.parse({ kind: 'text', text: '$(touch /tmp/not-run)' }).kind).toBe('text')
   expect(Input.safeParse({ kind: 'key', key: '-k Return' }).success).toBe(false)

@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import type { Commands } from './commands.ts'
 import { DesktopQueue } from './commands.ts'
-import { Window, Workspace, Output, frameFor, mapPoint, type DesktopState, type Frame } from './state.ts'
+import { frameFor, mapPoint, type DesktopState, type Frame } from './state.ts'
+import { allowedWindows, type WindowLayer, type WindowRequest } from './windows.ts'
+import type { Helper } from './helper.ts'
 
 /** Opaque, activation-local observation capability. */
 export const SnapshotId = z.string().uuid().brand<'NiriSnapshotId'>()
@@ -31,12 +32,12 @@ type Snapshot = { owner: object | undefined; expires: number; frame: Frame } & (
 )
 
 /** Stateful provider implementation; the plugin owns its queue and all registrations. */
-export class NiriBackend {
+export class DesktopBackend {
   readonly queue: DesktopQueue
   private readonly snapshots = new Map<z.infer<typeof SnapshotId>, Snapshot>()
   private capabilities: z.infer<typeof Probe> | undefined
-  private readonly helperPath = fileURLToPath(new URL('../helper/desktop.py', import.meta.url))
-  constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore, private readonly python: string) {
+  constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore,
+    private readonly helper: Helper, private readonly windows: WindowLayer) {
     this.queue = new DesktopQueue(config.maxPendingCalls, config.commandTimeoutMs)
   }
 
@@ -46,9 +47,11 @@ export class NiriBackend {
   async initialize(signal: AbortSignal): Promise<void> {
     this.capabilities = Probe.parse(await this.helper({ operation: 'probe', accessibility: this.config.accessibility }, signal))
     for (const [protocol, minimum] of [['zwlr_virtual_pointer_manager_v1', 2], ['zwp_virtual_keyboard_manager_v1', 1], ['zwlr_screencopy_manager_v1', 1]] as const) {
-      if ((this.capabilities.protocols[protocol] ?? 0) < minimum) throw new Error(`Selected niri lacks ${protocol} v${minimum}`)
+      if ((this.capabilities.protocols[protocol] ?? 0) < minimum) {
+        throw new Error(`${this.windows.name} lacks ${protocol} v${minimum}; screenshots or pointer input would be unsupported`)
+      }
     }
-    z.object({ cli: z.string(), compositor: z.string() }).parse(JSON.parse(await this.commands.run([this.config.niriCommand, 'msg', '--json', 'version'], signal)))
+    await this.windows.initialize(signal)
   }
 
   /** Query current IPC state; these three reads are not an atomic compositor transaction.
@@ -56,11 +59,8 @@ export class NiriBackend {
    * @returns parsed windows, stable workspace ids and logical output geometry.
    */
   async state(signal: AbortSignal): Promise<DesktopState> {
-    const query = async (name: string): Promise<unknown> => JSON.parse(await this.commands.run([this.config.niriCommand, 'msg', '--json', name], signal))
-    const windows = z.array(Window).parse(await query('windows')).filter(window => this.allowed(window.app_id))
-    const workspaces = z.array(Workspace).parse(await query('workspaces'))
-    const outputs = z.record(z.string(), Output).parse(await query('outputs'))
-    return { windows, workspaces, outputs }
+    const state = await this.windows.state(signal)
+    return { ...state, windows: allowedWindows(state, this.config.allowedAppIds) }
   }
 
   /** Observe without launching apps, activating windows or reading clipboard contents.
@@ -110,13 +110,10 @@ export class NiriBackend {
     const window = state.windows.find(item => item.id === request.windowId)
     if (!window || window.app_id !== request.expectedAppId) throw new Error('Window identity changed or is not allowed; observe again')
     if (request.action === 'move' && !state.workspaces.some(item => item.id === request.workspaceId)) throw new Error('A current workspaceId is required for move')
-    const action = request.action === 'focus' ? { FocusWindow: { id: request.windowId } }
-      : request.action === 'float' ? { MoveWindowToFloating: { id: request.windowId } }
-      : request.action === 'tile' ? { MoveWindowToTiling: { id: request.windowId } }
-      : { MoveWindowToWorkspace: { window_id: request.windowId, reference: { Id: request.workspaceId }, focus: true } }
     this.writable()
     this.snapshots.clear()
-    await this.helper({ operation: 'window_action', action }, signal)
+    const target: WindowRequest = { windowId: request.windowId, action: request.action, ...(request.workspaceId === undefined ? {} : { workspaceId: request.workspaceId }) }
+    await this.windows.action(target, signal)
     return { dispatched: true, ...await this.state(signal) }
   }
 
@@ -187,11 +184,7 @@ export class NiriBackend {
   /** Stop pending input before the plugin releases the exclusive provider slot. */
   async dispose(): Promise<void> { await this.queue.dispose(); this.snapshots.clear() }
 
-  private allowed(app: string | null): boolean { return this.config.allowedAppIds.length === 0 || (app !== null && this.config.allowedAppIds.includes(app)) }
   private writable(): void { if (this.config.readOnly.get()) throw new Error('Niri is read-only; enable input in trusted plugin Settings first') }
-  private async helper(request: object, signal: AbortSignal): Promise<unknown> {
-    return JSON.parse(await this.commands.run([this.python, this.helperPath], signal, JSON.stringify(request)))
-  }
   private accessibilityRequest(frame: Frame) {
     if (!this.config.accessibility) throw new Error('Accessibility is disabled in this deployment')
     if (frame.window.pid === null || frame.window.title === null) throw new Error('AT-SPI requires a window PID and title')

@@ -6,7 +6,10 @@ import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 /** Paths select one local compositor; input is opt-in. */
 export interface Config {
   readOnly: Volatile<boolean>
+  compositor: 'auto' | 'niri' | 'sway' | 'hyprland'
   niriCommand: string
+  swayCommand: string
+  hyprctlCommand: string
   grimCommand: string
   wtypeCommand: string
   pythonCommand: string
@@ -37,7 +40,10 @@ const command = (value: string) => s.string().pattern(/\S/u).default(value)
 /** Validate paths, resource budgets and Settings UI controls. */
 export const Config = s.object({
   readOnly: s.boolean().default(true).volatile(),
+  compositor: s.union(['auto', 'niri', 'sway', 'hyprland'] as const).default('auto'),
   niriCommand: command('niri'),
+  swayCommand: command('swaymsg'),
+  hyprctlCommand: command('hyprctl'),
   grimCommand: command('grim'),
   wtypeCommand: command('wtype'),
   pythonCommand: command('auto'),

@@ -16,6 +16,17 @@ DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:deskto
 
 这个测试启动独立合成器和测试应用。物理显示器的组合、渲染缩放和桌面会话通过下方步骤另行验收。
 
+## 其他合成器验收（待执行）
+
+Sway 与 Hyprland 的窗口层目前只有夹具测试。真实会话请按下列步骤各做一次，未通过前不要对外声明支持：
+
+1. 在对应会话中启动 DSH，确认 `niri_observe` 能列出窗口与显示器，且 `compositor` 自动识别正确（也可显式设 `compositor: sway` 或 `hyprland`）。
+2. 对临时编辑器执行 `niri_capture`（`area: output`），确认图像与该显示器一致。
+3. 设 `readOnly: false`，聚焦、点击、输入中文，再截图确认。
+4. 回传失败时的工具错误文字、`swaymsg -t get_version -r` 或 `hyprctl -j version` 输出。
+
+已知差异：Sway 的平铺容器带边框与间隙，窗口矩形取自实际几何；Hyprland 的窗口 id 由十六进制地址换算，浮动态用 `togglefloating` 按当前状态判定。
+
 ## 物理桌面手动验收
 
 2026-12-09，操作者在 Arch Linux + niri `26.04 (8ed0da4)` 和 DSH `0.2.2-rc.5` 上，用插件 `0.1.0` 测试了 `eDP-1`、`DP-1` 两块 **125% 缩放**的屏幕。两块屏上的 VS Code 临时文档均完成了截图、聚焦、点击、键盘输入和再次观察，最终显示 `你好 niri`，文档未保存。
