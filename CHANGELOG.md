@@ -2,6 +2,10 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.5.2
+
+- 验收脚本改为路径自推导与解释器自动挑选，补「隔离验收的复现」文档。
+
 ## 0.5.1
 
 - 修复 `desktop`/`compositor` 的 `auto` 探测忽略显式配置（`waylandDisplay`、`display`、`socketPath`）的问题。

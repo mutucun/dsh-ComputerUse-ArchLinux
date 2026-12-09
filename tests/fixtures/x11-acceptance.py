@@ -11,7 +11,20 @@ import sys
 import time
 from pathlib import Path
 
-PROJECT = Path('/home/mayuri/Documents/deepseek-harness/default-workspace/dsh-ComputerUse-ArchLinux')
+PROJECT = Path(__file__).resolve().parents[2]
+
+
+def helper_python():
+    """First interpreter that can actually import the helper's dependencies."""
+    override = os.environ.get('DSH_ACCEPTANCE_PYTHON')
+    candidates = [override] if override else []
+    candidates += [str(PROJECT / '.venv/bin/python'), str(PROJECT / '.venv-host/bin/python')]
+    for candidate in candidates:
+        if not candidate or not Path(candidate).exists():
+            continue
+        if subprocess.run([candidate, '-c', 'import wayland, gi'], capture_output=True).returncode == 0:
+            return candidate
+    raise SystemExit('Set DSH_ACCEPTANCE_PYTHON to a Python that can import wayland and gi')
 ROOT = Path(sys.argv[1])
 DISPLAY = ':97'
 procs = []
@@ -117,7 +130,7 @@ patch.write_text(f"""- id: computer-use-archlinux
   config:
     desktop: x11
     display: {DISPLAY}
-    pythonCommand: {PROJECT}/.venv-host/bin/python
+    pythonCommand: {helper_python()}
     readOnly: false
 - insert:
     - id: x11-acceptance
