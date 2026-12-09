@@ -114,15 +114,24 @@ def hyprctl(*args, check=False, signature_override=None):
     return result
 
 
+last_probe = {'error': 'not attempted'}
+
+
 def hypr_ready():
     found = signature()
     if not found or not wayland_socket(HYPR_RT):
         return None
     probe = hyprctl('-j', 'monitors', signature_override=found)
+    last_probe['error'] = (probe.stderr or probe.stdout or '').strip()[:200]
     return found if probe.returncode == 0 else None
 
 
-sig = wait_for(hypr_ready, 60, 'nested Hyprland')
+try:
+    sig = wait_for(hypr_ready, 120, 'nested Hyprland')
+except SystemExit:
+    print('hyprctl probe error:', last_probe['error'])
+    print('hyprland.log tail:', (ROOT / 'hyprland.log').read_text()[-600:].replace('\n', ' | ')[:600])
+    raise
 print('nested Hyprland ready:', sig)
 
 hyprctl('output', 'create', 'headless', 'HEADLESS-1', check=True)

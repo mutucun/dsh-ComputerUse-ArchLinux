@@ -12,6 +12,7 @@ import { DesktopBackend } from './backend.ts'
 import { makeHelper } from './helper.ts'
 import { createTools } from './tools.ts'
 import { resolvePython } from './python.ts'
+import { WaylandDesktop } from './desktops/wayland.ts'
 import { HyprlandWindows } from './windows/hyprland.ts'
 import { NiriWindows } from './windows/niri.ts'
 import { SwayWindows } from './windows/sway.ts'
@@ -108,7 +109,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         const commands = new LocalCommands(runtime, config, env)
         const python = await resolvePython({ config, commands, env: process.env, signal: lifetime.signal })
         const helper = makeHelper(commands, python.command)
-        backend = new DesktopBackend(commands, config, inner.attachments, helper, windowLayer(compositor, commands, config, helper))
+        const desktop = new WaylandDesktop(commands, config, helper, windowLayer(compositor, commands, config, helper))
+        backend = new DesktopBackend(commands, config, inner.attachments, desktop)
         const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(config.commandTimeoutMs)])
         await backend.initialize(signal)
         signal.throwIfAborted()
