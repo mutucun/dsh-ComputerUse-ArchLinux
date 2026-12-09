@@ -27,7 +27,7 @@ Restart the profile in the niri session. `pythonCommand` defaults to `auto`, so 
 | Compositor | Status |
 | --- | --- |
 | niri | Verified on a real session |
-| Sway | Implemented, fixture-tested only, not yet verified live |
+| Sway | Verified end to end in an isolated headless Sway 1.12 session: discovery, capture, focus, CJK typing, click and AT-SPI |
 | Hyprland | Implemented, fixture-tested only, not yet verified live |
 | GNOME / KDE / X11 | Not supported |
 

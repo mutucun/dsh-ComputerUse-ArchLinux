@@ -143,8 +143,11 @@ export class DesktopBackend {
     if (action.kind === 'text' || action.kind === 'key') await this.helper({ operation: 'check' }, signal)
     this.writable()
     this.snapshots.clear() // Failed or partial input also invalidates earlier capabilities.
-    if (action.kind === 'text') await this.commands.run([this.config.wtypeCommand, '-'], signal, action.text)
-    else if (action.kind === 'key') await this.commands.run([this.config.wtypeCommand, ...action.modifiers.flatMap(modifier => ['-M', modifier]), '-k', action.key, ...[...action.modifiers].reverse().flatMap(modifier => ['-m', modifier])], signal)
+    // The compositor applies a new virtual keyboard's keymap asynchronously; without this
+    // pause the first key event is routinely dropped (measured 3/5 on sway 1.12).
+    const settle = ['-s', String(this.config.keyboardSettleMs)]
+    if (action.kind === 'text') await this.commands.run([this.config.wtypeCommand, ...settle, '-'], signal, action.text)
+    else if (action.kind === 'key') await this.commands.run([this.config.wtypeCommand, ...settle, ...action.modifiers.flatMap(modifier => ['-M', modifier]), '-k', action.key, ...[...action.modifiers].reverse().flatMap(modifier => ['-m', modifier])], signal)
     else await this.helper({ ...action, ...point, operation: 'pointer', output: snapshot.frame.output, transform: snapshot.frame.transform, width: snapshot.frame.outputWidth, height: snapshot.frame.outputHeight, ...(target ? { toX: target.x, toY: target.y } : {}) }, signal)
     return { dispatched: true, windowId: snapshot.frame.window.id, instruction: 'Observe application state before deciding whether the task succeeded.' }
   }

@@ -33,6 +33,7 @@ export interface Config {
   maxTreeNodes: number
   maxTreeDepth: number
   maxTextLength: number
+  keyboardSettleMs: number
 }
 
 const duration = (value: number) => s.number().step(1).min(1).max(MAX_TIMER_DELAY_MS).default(value)
@@ -62,4 +63,5 @@ export const Config = s.object({
   maxTreeNodes: s.number().step(1).min(1).max(4096).default(256),
   maxTreeDepth: s.number().step(1).min(1).max(32).default(12),
   maxTextLength: s.number().step(1).min(1).max(1_048_576).default(16_384),
+  keyboardSettleMs: duration(150),
 })

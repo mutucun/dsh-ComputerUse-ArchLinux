@@ -1,33 +1,30 @@
-# v0.3.0
+# v0.3.1
 
-第三个预览版。面向 **Arch Linux + niri 26.04**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
+面向 **Arch Linux + Wayland**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
 
-## 新增
+## 修复
 
-- **窗口层接缝**：窗口枚举与语义动作从 niri 专属实现中拆出，niri 行为保持不变。
-- **Sway 支持**：`swaymsg` 读取输出、工作区与容器树，按 `con_id` 执行聚焦、浮动、平铺与移动。
-- **Hyprland 支持**：`hyprctl -j` 读取显示器与客户端，按十六进制地址执行 `focuswindow`、`movetoworkspace`、按需 `togglefloating`。
-- 新增 `compositor`（`auto`/`niri`/`sway`/`hyprland`）、`swayCommand`、`hyprctlCommand`。
-- 合成器校验泛化：`NIRI_SOCKET` 或 `SWAYSOCK` 与 Wayland socket 必须属于同一进程；缺失时跳过该检查。
-- 截图与输入仍共用 wlroots 虚拟指针/键盘与 `grim`；缺少所需协议时启动即失败，不静默降级。
+- **键盘首字丢失**：`wtype` 创建虚拟键盘后，合成器异步应用键位表，首个按键常被丢弃。实测 Sway 1.12 无延迟时 5 次丢 3 次；加入 `keyboardSettleMs`（默认 150ms，即 `wtype -s 150`）后 5 次全部完整。
+- **非 ASCII 输入在缺少 locale 时静默失败**：`wtype` 用进程 locale 解码文本，没有 UTF-8 locale 时中文直接丢失。现在插件透传 `LANG`/`LC_ALL`/`LC_CTYPE`，都缺失时补 `LC_CTYPE=C.UTF-8`。
+- **Sway 解析错误**：工作区名是 `1` 且输出在独立的 `output` 字段（原按 niri 的 `output::num` 解析会得到 0 个窗口）；Sway 只把 `focused` 标在容器上，改为「含聚焦容器的工作区才算激活」。
 
-## 已验证
+## 新增验证
 
-- niri：接缝重构后实机回归通过，6 个工具注册、`niri_observe` 返回 `DP-1`/`eDP-1` 与 11 个窗口，`readOnly: true`。
-- Sway / Hyprland：7 个夹具测试覆盖树解析、坐标换算、动作参数、地址往返与变换归一化。
-- 编译、类型检查、lint、18 个 TypeScript 测试、5 个 Python 测试通过。
+- 新增 `tests/fixtures/sway-acceptance.py`：在隔离的无头 Sway 会话中跑完整工具流程，不触碰操作者的桌面。
+- Sway 1.12 实测全部通过：合成器识别、`niri_observe`、`con_id` 聚焦、窗口截图（1920×1053）、中文输入（`你好 sway` 完整到达）、指针点击（计数器 +1）、AT-SPI 树与控件激活（再 +1）。
+- 编译、类型检查、lint、25 个 TypeScript 测试、5 个 Python 测试通过。
 
 ## 已知限制
 
-- Sway 与 Hyprland **未在真实会话验收**，仅夹具测试。
+- Hyprland 仍未在真实会话验收，仅夹具测试。
+- Sway 的验收在隔离无头会话完成，未在物理多显示器 Sway 桌面上验证缩放与多屏坐标。
 - GNOME、KDE、X11 未支持；GNOME/KDE 需要 portal `RemoteDesktop` 与 `ScreenCast`，属独立后端。
 - 工具名沿用 `niri_*`。
-- 首次启动需要网络（自动准备 Python 环境）。
-- 拖拽、滚动、AT-SPI 控件动作未做实机验收。
+- 拖拽、滚动未做实机验收。
 
 ## 升级
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.0.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.3.1.tgz
 ```

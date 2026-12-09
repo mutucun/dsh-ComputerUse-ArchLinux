@@ -66,7 +66,9 @@ it('rejects stale focus, coordinates, wrong token kinds and token reuse before i
   expect((await f.call('niri_activate', { snapshotId: semanticId, path: [1], action: 'click' })).isError).toBe(true)
   await f.successful('niri_activate', { snapshotId: semanticId, path: [0], action: 'click' })
   const lines = (await readFile(join(f.root, 'commands.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as { args: string[]; input: string })
-  expect(lines.filter(line => line.args[0] === '-').map(line => line.input)).toEqual(['$(literal)\n你好'])
+  const typed = lines.filter(line => line.args.at(-1) === '-')
+  expect(typed.map(line => line.input)).toEqual(['$(literal)\n你好'])
+  expect(typed[0]?.args.slice(0, 3)).toEqual(['-s', '150', '-'])
 })
 
 it('evicts old capabilities and rejects expired tokens without typing', async () => {
@@ -78,7 +80,7 @@ it('evicts old capabilities and rejects expired tokens without typing', async ()
   clock.mockReturnValue(31_000)
   expect((await f.call('niri_input', { snapshotId: recent, action: { kind: 'text', text: 'expired' } })).isError).toBe(true)
   const log = await readFile(join(f.root, 'commands.jsonl'), 'utf8')
-  expect(log).not.toContain('"args":["-"]')
+  expect(log).not.toContain('"-s","150","-"]')
 })
 
 it('filters app identities and fails capture rather than guessing tiled coordinates', async () => {

@@ -18,7 +18,22 @@ DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:deskto
 
 ## 其他合成器验收（待执行）
 
-Sway 与 Hyprland 的窗口层目前只有夹具测试。真实会话请按下列步骤各做一次，未通过前不要对外声明支持：
+Sway 与 Hyprland 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-acceptance.py` 在隔离的无头 Sway 1.12 会话（独立 `XDG_RUNTIME_DIR`、私有 D-Bus、headless 1920×1080 输出）中实测，结果为全部通过：
+
+| 能力 | Sway 实测 |
+| --- | --- |
+| 合成器识别、`niri_observe` | 通过（识别为 `sway`，列出 `HEADLESS-1`） |
+| 窗口定位与 `con_id` 聚焦 | 通过 |
+| 窗口截图 | 通过（1920×1053） |
+| 键盘中文输入 | 通过（`你好 sway` 完整到达） |
+| 指针点击 | 通过（计数器 +1） |
+| AT-SPI 树与 `niri_activate` | 通过（计数器再 +1） |
+
+该验收同时暴露并修复了两个缺陷：Sway 工作区名与输出字段的解析错误；以及缺少 UTF-8 locale 时 `wtype` 无法解码非 ASCII 文本（现在插件会在缺失时补 `LC_CTYPE=C.UTF-8`）。验收脚本刻意不设置任何 locale，以此证明兜底生效。
+
+Hyprland 仍未实测；它需要各自的真实会话。
+
+真实会话请按下列步骤各做一次，未通过前不要对外声明支持：
 
 1. 在对应会话中启动 DSH，确认 `niri_observe` 能列出窗口与显示器，且 `compositor` 自动识别正确（也可显式设 `compositor: sway` 或 `hyprland`）。
 2. 对临时编辑器执行 `niri_capture`（`area: output`），确认图像与该显示器一致。

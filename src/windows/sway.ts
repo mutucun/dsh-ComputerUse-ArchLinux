@@ -16,6 +16,8 @@ interface Node {
   visible?: boolean | null | undefined
   app_id?: string | null | undefined
   pid?: number | null | undefined
+  output?: string | null | undefined
+  num?: number | null | undefined
   rect: { x: number; y: number; width: number; height: number }
   window_properties?: { class?: string | null | undefined } | undefined
   nodes?: Node[] | undefined
@@ -25,6 +27,7 @@ interface Node {
 const TreeNode: z.ZodType<Node> = z.lazy(() => z.object({
   id: z.number(), type: z.string(), name: z.string().nullable(), focused: z.boolean().optional(), visible: z.boolean().nullable().optional(),
   app_id: z.string().nullable().optional(), pid: z.number().nullable().optional(), rect: Rect,
+  output: z.string().nullable().optional(), num: z.number().nullable().optional(),
   window_properties: z.object({ class: z.string().nullable().optional() }).optional(),
   nodes: z.array(TreeNode).optional(), floating_nodes: z.array(TreeNode).optional(),
 }))
@@ -34,7 +37,7 @@ interface Located { workspace: Node; output: string }
 /** Collect client containers with the workspace and output that own them. */
 function collect(node: Node, context: Located | undefined, into: { node: Node; workspace: Node; output: string }[]): void {
   const next: Located | undefined = node.type === 'workspace'
-    ? { workspace: node, output: node.name?.split('::')[0] ?? '' }
+    ? { workspace: node, output: node.output ?? '' }
     : context
   if ((node.type === 'con' || node.type === 'floating_con') && next !== undefined) {
     const appId = node.app_id ?? node.window_properties?.class ?? null
@@ -60,19 +63,20 @@ export class SwayWindows implements WindowLayer {
     const geometry = new Map(outputs.map(output => [output.name, output]))
     const windows: DesktopState['windows'] = []
     for (const { node, workspace, output } of located) {
-      const name = output || workspace.name?.split('::')[0] || ''
-      const target = geometry.get(name)
+      const target = geometry.get(output || workspace.output || '')
       if (!target) continue
       windows.push(windowOnOutput({
         id: node.id, title: node.name, appId: node.app_id ?? node.window_properties?.class ?? null, pid: node.pid ?? null,
         workspaceId: workspace.id, focused: node.focused === true, output: target.rect, rect: node.rect,
       }))
     }
+    // Sway marks the focused container, not its workspace, so an active workspace is one holding it.
+    const focusedWorkspaces = new Set(located.filter(item => item.node.focused === true).map(item => item.workspace.id))
     const workspaces: DesktopState['workspaces'] = []
     const visit = (node: Node): void => {
       if (node.type === 'workspace') {
-        workspaces.push({ id: node.id, idx: Number(node.name?.split('::')[1] ?? 0), name: node.name, output: node.name?.split('::')[0] ?? null,
-          is_active: node.visible === true || node.focused === true })
+        workspaces.push({ id: node.id, idx: node.num ?? 0, name: node.name, output: node.output ?? null,
+          is_active: node.focused === true || node.visible === true || focusedWorkspaces.has(node.id) })
       }
       for (const child of [...(node.nodes ?? []), ...(node.floating_nodes ?? [])]) visit(child)
     }

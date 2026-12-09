@@ -23,7 +23,7 @@ class Fixture implements Commands {
 const swayTree = {
   id: 1, type: 'root', name: 'root', rect: rect(0, 0), nodes: [{
     id: 2, type: 'output', name: 'DP-1', rect: rect(0, 0, 2560, 1440), nodes: [{
-      id: 8, type: 'workspace', name: 'DP-1::1', rect: rect(0, 0, 2560, 1440), visible: true, focused: true, nodes: [
+      id: 8, type: 'workspace', name: '1', num: 1, output: 'DP-1', rect: rect(0, 0, 2560, 1440), focused: false, nodes: [
         { id: 7, type: 'con', name: 'Fixture', app_id: 'fixture', pid: 42, focused: true, rect: rect(100, 50), nodes: [] },
         { id: 9, type: 'con', name: 'Hidden', app_id: 'other', pid: 43, focused: false, rect: rect(900, 50), nodes: [] },
       ],
@@ -42,7 +42,7 @@ it('maps a sway tree onto the shared state shape and filters hidden workspaces',
   expect(state.windows.map(window => [window.id, window.app_id, window.workspace_id, window.is_focused]))
     .toEqual([[7, 'fixture', 8, true], [9, 'other', 8, false], [10, 'float', 8, false]])
   expect(state.windows[0]?.layout).toMatchObject({ tile_pos_in_workspace_view: [100, 50], window_size: [800, 600] })
-  expect(state.workspaces).toEqual([{ id: 8, idx: 1, name: 'DP-1::1', output: 'DP-1', is_active: true }])
+  expect(state.workspaces).toEqual([{ id: 8, idx: 1, name: '1', output: 'DP-1', is_active: true }])
   await layer.initialize(new AbortController().signal)
 })
 
@@ -55,7 +55,7 @@ it('drives sway through criteria and resolves the workspace name for a move', as
   await layer.action({ windowId: 7, action: 'tile' }, signal)
   await layer.action({ windowId: 7, action: 'move', workspaceId: 8 }, signal)
   const sent = commands.calls.filter(argv => argv[1]?.startsWith('[con_id='))
-  expect(sent.map(argv => argv[2])).toEqual(['focus', 'floating enable', 'floating disable', 'move container to workspace "DP-1::1"'])
+  expect(sent.map(argv => argv[2])).toEqual(['focus', 'floating enable', 'floating disable', 'move container to workspace "1"'])
   await expect(layer.action({ windowId: 7, action: 'move', workspaceId: 99 }, signal)).rejects.toThrow('resolvable name')
 })
 
@@ -119,5 +119,5 @@ it('detects the compositor from explicit settings or session markers', () => {
   expect(detectCompositor(Config({}), { HYPRLAND_INSTANCE_SIGNATURE: 'sig' })).toBe('hyprland')
   expect(() => detectCompositor(Config({}), {})).toThrow('Cannot detect the compositor')
   expect(sessionEnvironment(Config({ runtimeDir: '/run/user/1000', waylandDisplay: 'wayland-1' }), {}, 'sway'))
-    .toEqual({ WAYLAND_DISPLAY: 'wayland-1', XDG_RUNTIME_DIR: '/run/user/1000' })
+    .toEqual({ WAYLAND_DISPLAY: 'wayland-1', XDG_RUNTIME_DIR: '/run/user/1000', LC_CTYPE: 'C.UTF-8' })
 })
