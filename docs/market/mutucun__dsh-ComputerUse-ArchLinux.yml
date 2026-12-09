@@ -4,4 +4,4 @@ category: tools
 description:
   en: 'Adds Wayland desktop observation and control to DeepSeek Harness on Arch Linux: screenshots, pointer and keyboard input, and AT-SPI actions, with verified niri, Sway and Hyprland window layers.'
   zh: '让 DeepSeek Harness 在 Arch Linux 的 Wayland 桌面上观察窗口、截图、发送鼠标键盘输入并执行 AT-SPI 控件动作；niri、Sway 与 Hyprland 窗口层均已验证。'
-tarball: https://github.com/mutucun/dsh-ComputerUse-ArchLinux/releases/download/v0.3.3/dsh-computer-use-archlinux-0.3.3.tgz
+tarball: https://github.com/mutucun/dsh-ComputerUse-ArchLinux/releases/download/v0.3.4/dsh-computer-use-archlinux-0.3.4.tgz

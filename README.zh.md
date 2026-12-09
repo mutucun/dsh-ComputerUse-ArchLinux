@@ -55,4 +55,4 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 
 先验收 niri 的物理双屏和分数缩放，再逐个扩展到其他 Wayland 合成器和 X11。各后端分别验证截图、窗口定位和输入。发行及市场收录流程见[发布清单](docs/releasing.md)。
 
-本项目移植自 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2)，保留原 [MIT 许可及署名](LICENSE)。本移植适配 DSH `0.2.2-rc.5` 的工具运行接口、提供 DSH 安装包，并通过 niri 26.04 的 IPC socket 发送窗口动作。
+上游 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) **只支持 niri**。本项目参考并复用了它的 niri 实现——窗口与坐标模型、命令执行、工具定义和 Python Wayland helper 都源自该项目，原 [MIT 许可与署名](LICENSE) 一并保留——但范围不同：在其 niri 后端之上抽出窗口层接缝，新增 Sway 与 Hyprland 后端、Python 环境自动准备、DSH 组合包封装与安装包，并改为通过 IPC socket 发送 niri 26.04 的窗口动作。X11 后端在规划中，届时会是与 Wayland 并列的独立实现。因此这不是等价移植，而是以上游 niri 实现为起点的多合成器扩展。
