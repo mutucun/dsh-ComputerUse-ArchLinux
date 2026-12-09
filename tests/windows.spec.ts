@@ -139,6 +139,7 @@ it('detects the compositor from explicit settings or session markers', () => {
   expect(detectCompositor(Config({ compositor: 'sway' }), {})).toBe('sway')
   expect(detectCompositor(Config({}), { NIRI_SOCKET: '/run/niri.sock' })).toBe('niri')
   expect(detectCompositor(Config({}), { SWAYSOCK: '/run/sway.sock' })).toBe('sway')
+  expect(detectCompositor(Config({ socketPath: '/run/niri.sock' }), {})).toBe('niri')
   expect(detectCompositor(Config({}), { HYPRLAND_INSTANCE_SIGNATURE: 'sig' })).toBe('hyprland')
   expect(() => detectCompositor(Config({}), {})).toThrow('Cannot detect the compositor')
   expect(sessionEnvironment(Config({ runtimeDir: '/run/user/1000', waylandDisplay: 'wayland-1' }), {}, 'sway'))

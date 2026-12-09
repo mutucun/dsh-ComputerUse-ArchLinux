@@ -105,6 +105,8 @@ it('detects X11 from DISPLAY and builds its session environment', () => {
   expect(detectDesktop(Config({}), { DISPLAY: ':0' })).toBe('x11')
   expect(detectDesktop(Config({}), { WAYLAND_DISPLAY: 'wayland-1', DISPLAY: ':0' })).toBe('wayland')
   expect(detectDesktop(Config({ desktop: 'x11' }), {})).toBe('x11')
+  expect(detectDesktop(Config({ waylandDisplay: 'wayland-test' }), {})).toBe('wayland')
+  expect(detectDesktop(Config({ display: ':0' }), {})).toBe('x11')
   expect(() => detectDesktop(Config({}), {})).toThrow('Cannot detect the display server')
   expect(sessionEnvironment(Config({}), { DISPLAY: ':0' }, 'niri', 'x11')).toEqual({ DISPLAY: ':0', LC_CTYPE: 'C.UTF-8' })
   expect(() => sessionEnvironment(Config({}), {}, 'niri', 'x11')).toThrow('DISPLAY')
