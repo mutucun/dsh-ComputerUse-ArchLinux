@@ -1,23 +1,19 @@
 /** Niri observations, bounded snapshot capabilities and serialized desktop operations. */
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { z } from 'zod'
 import type { Config } from './config.ts'
 import type { Commands } from './commands.ts'
 import { DesktopQueue } from './commands.ts'
 import { frameFor, mapPoint, type DesktopState, type Frame } from './state.ts'
-import { allowedWindows, type WindowLayer, type WindowRequest } from './windows.ts'
-import type { Helper } from './helper.ts'
+import { allowedWindows, type WindowRequest } from './windows.ts'
+import type { Desktop } from './desktop.ts'
 
 /** Opaque, activation-local observation capability. */
 export const SnapshotId = z.string().uuid().brand<'NiriSnapshotId'>()
 /** An AT-SPI node is re-resolved and matched before activation. */
 export const AccessibleNode = z.object({ path: z.array(z.number().int().nonnegative()).max(32), name: z.string(), role: z.string(), actions: z.array(z.string()) })
 const Tree = z.object({ nodes: z.array(AccessibleNode), truncated: z.boolean() })
-const Probe = z.object({ protocols: z.record(z.string(), z.number().int()), outputs: z.array(z.string()), accessibility: z.boolean() })
 /** One validated input operation; no raw shell or compositor command is accepted. */
 export const Input = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('text'), text: z.string().min(1) }),
@@ -35,9 +31,9 @@ type Snapshot = { owner: object | undefined; expires: number; frame: Frame } & (
 export class DesktopBackend {
   readonly queue: DesktopQueue
   private readonly snapshots = new Map<z.infer<typeof SnapshotId>, Snapshot>()
-  private capabilities: z.infer<typeof Probe> | undefined
+  private capabilities: unknown
   constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore,
-    private readonly helper: Helper, private readonly windows: WindowLayer) {
+    private readonly desktop: Desktop) {
     this.queue = new DesktopQueue(config.maxPendingCalls, config.commandTimeoutMs)
   }
 
@@ -45,13 +41,7 @@ export class DesktopBackend {
    * @param signal - startup cancellation.
    */
   async initialize(signal: AbortSignal): Promise<void> {
-    this.capabilities = Probe.parse(await this.helper({ operation: 'probe', accessibility: this.config.accessibility }, signal))
-    for (const [protocol, minimum] of [['zwlr_virtual_pointer_manager_v1', 2], ['zwp_virtual_keyboard_manager_v1', 1], ['zwlr_screencopy_manager_v1', 1]] as const) {
-      if ((this.capabilities.protocols[protocol] ?? 0) < minimum) {
-        throw new Error(`${this.windows.name} lacks ${protocol} v${minimum}; screenshots or pointer input would be unsupported`)
-      }
-    }
-    await this.windows.initialize(signal)
+    this.capabilities = await this.desktop.initialize(signal)
   }
 
   /** Query current IPC state; these three reads are not an atomic compositor transaction.
@@ -59,7 +49,7 @@ export class DesktopBackend {
    * @returns parsed windows, stable workspace ids and logical output geometry.
    */
   async state(signal: AbortSignal): Promise<DesktopState> {
-    const state = await this.windows.state(signal)
+    const state = await this.desktop.state(signal)
     return { ...state, windows: allowedWindows(state, this.config.allowedAppIds) }
   }
 
@@ -80,23 +70,13 @@ export class DesktopBackend {
    */
   async capture(windowId: number, owner: object | undefined, signal: AbortSignal, area: 'window' | 'output' = 'window') {
     const frame = frameFor(await this.state(signal), windowId, area)
-    const root = await mkdtemp(join(tmpdir(), 'dsh-niri-capture-'))
-    try {
-      const path = join(root, 'window.png')
-      await this.helper({ operation: 'check' }, signal)
-      const extent = area === 'output' ? ['-o', frame.output]
-        : ['-g', `${frame.outputX + frame.x},${frame.outputY + frame.y} ${frame.width}x${frame.height}`]
-      await this.commands.run([this.config.grimCommand, '-s', '1', ...extent, path], signal)
-      if (frameFor(await this.state(signal), windowId, area).fingerprint !== frame.fingerprint) throw new Error('Window changed during capture; capture again')
-      if ((await stat(path)).size > this.config.maxImageBytes) throw new Error('Screenshot exceeds maxImageBytes')
-      const data = await readFile(path)
-      signal.throwIfAborted()
-      const image = await this.attachments.saveImage({ data, mediaType: 'image/png', name: 'niri-window.png' })
-      const snapshotId = this.remember({ kind: 'image', owner, frame, image, expires: Date.now() + this.config.snapshotTtlMs })
-      return { data: { snapshotId, windowId, area, output: frame.output, width: image.width, height: image.height, coordinates: 'stored-image-pixels' }, image }
-    } finally {
-      await rm(root, { recursive: true, force: true })
-    }
+    const data = await this.desktop.capture(frame, signal)
+    if (frameFor(await this.state(signal), windowId, area).fingerprint !== frame.fingerprint) throw new Error('Window changed during capture; capture again')
+    if (data.byteLength > this.config.maxImageBytes) throw new Error('Screenshot exceeds maxImageBytes')
+    signal.throwIfAborted()
+    const image = await this.attachments.saveImage({ data, mediaType: 'image/png', name: 'niri-window.png' })
+    const snapshotId = this.remember({ kind: 'image', owner, frame, image, expires: Date.now() + this.config.snapshotTtlMs })
+    return { data: { snapshotId, windowId, area, output: frame.output, width: image.width, height: image.height, coordinates: 'stored-image-pixels' }, image }
   }
 
   /** Use niri's semantic API instead of simulated desktop shortcuts.
@@ -113,7 +93,7 @@ export class DesktopBackend {
     this.writable()
     this.snapshots.clear()
     const target: WindowRequest = { windowId: request.windowId, action: request.action, ...(request.workspaceId === undefined ? {} : { workspaceId: request.workspaceId }) }
-    await this.windows.action(target, signal)
+    await this.desktop.windowAction(target, signal)
     return { dispatched: true, ...await this.state(signal) }
   }
 
@@ -140,15 +120,16 @@ export class DesktopBackend {
       }
       if (action.kind === 'scroll' && action.amount === undefined) throw new Error('Scroll requires amount')
     }
-    if (action.kind === 'text' || action.kind === 'key') await this.helper({ operation: 'check' }, signal)
     this.writable()
     this.snapshots.clear() // Failed or partial input also invalidates earlier capabilities.
-    // The compositor applies a new virtual keyboard's keymap asynchronously; without this
-    // pause the first key event is routinely dropped (measured 3/5 on sway 1.12).
-    const settle = ['-s', String(this.config.keyboardSettleMs)]
-    if (action.kind === 'text') await this.commands.run([this.config.wtypeCommand, ...settle, '-'], signal, action.text)
-    else if (action.kind === 'key') await this.commands.run([this.config.wtypeCommand, ...settle, ...action.modifiers.flatMap(modifier => ['-M', modifier]), '-k', action.key, ...[...action.modifiers].reverse().flatMap(modifier => ['-m', modifier])], signal)
-    else await this.helper({ ...action, ...point, operation: 'pointer', output: snapshot.frame.output, transform: snapshot.frame.transform, width: snapshot.frame.outputWidth, height: snapshot.frame.outputHeight, ...(target ? { toX: target.x, toY: target.y } : {}) }, signal)
+    if (action.kind === 'text') await this.desktop.type(action.text, signal)
+    else if (action.kind === 'key') await this.desktop.key(action.key, action.modifiers, signal)
+    else {
+      await this.desktop.pointer({
+        kind: action.kind, button: action.button, axis: action.axis, amount: action.amount,
+        point: point!, ...(target ? { target } : {}),
+      }, snapshot.frame, signal)
+    }
     return { dispatched: true, windowId: snapshot.frame.window.id, instruction: 'Observe application state before deciding whether the task succeeded.' }
   }
 
@@ -160,7 +141,7 @@ export class DesktopBackend {
    */
   async tree(windowId: number, owner: object | undefined, signal: AbortSignal) {
     const frame = frameFor(await this.state(signal), windowId, 'output')
-    const tree = Tree.parse(await this.helper({ ...this.accessibilityRequest(frame), operation: 'tree' }, signal))
+    const tree = Tree.parse(await this.desktop.tree({ ...this.accessibilityRequest(frame), operation: 'tree' }, signal))
     const snapshotId = this.remember({ kind: 'tree', frame, owner, expires: Date.now() + this.config.snapshotTtlMs, nodes: tree.nodes })
     return { snapshotId, windowId, ...tree }
   }
@@ -181,7 +162,7 @@ export class DesktopBackend {
     if (!node || !node.actions.includes(action)) throw new Error('Node/action was not advertised in this snapshot')
     this.writable()
     this.snapshots.clear()
-    return z.object({ dispatched: z.literal(true) }).parse(await this.helper({ ...this.accessibilityRequest(snapshot.frame), operation: 'act', node, action }, signal))
+    return z.object({ dispatched: z.literal(true) }).parse(await this.desktop.activate({ ...this.accessibilityRequest(snapshot.frame), operation: 'act', node, action }, signal))
   }
 
   /** Stop pending input before the plugin releases the exclusive provider slot. */
