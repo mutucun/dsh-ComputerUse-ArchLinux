@@ -31,24 +31,27 @@ Sway 与 Hyprland 的窗口层此前只有夹具测试。2026-12-09 用 `tests/f
 
 该验收同时暴露并修复了两个缺陷：Sway 工作区名与输出字段的解析错误；以及缺少 UTF-8 locale 时 `wtype` 无法解码非 ASCII 文本（现在插件会在缺失时补 `LC_CTYPE=C.UTF-8`）。验收脚本刻意不设置任何 locale，以此证明兜底生效。
 
-### Hyprland（进行中）
+### Hyprland
 
 `tests/fixtures/hyprland-acceptance.py` 搭建的隔离链路是 headless Sway → niri → Hyprland：Hyprland 0.57 要求 `xdg_wm_base` v6，而 sway 1.12 只提供 v5，因此由中间的 niri 提供，Hyprland 再在其中创建 `HEADLESS-1` 输出并移除宿主输出。
 
-2026-12-09 实测进度（Hyprland 0.57.2）：
+2026-12-09 实测（Hyprland 0.57.2）全部通过：
 
 | 能力 | 结果 |
 | --- | --- |
-| 合成器识别、`niri_observe` | 通过（`hyprland`，`HEADLESS-1`，1 个窗口） |
+| 合成器识别、`niri_observe` | 通过（`hyprland`，`HEADLESS-1`） |
 | 窗口聚焦 | 通过（`hl.dsp.focus({ window = ... })`） |
 | 窗口截图 | 通过（918×498） |
 | 键盘中文输入 | 通过（`你好 sway`） |
-| 指针点击 | 通过（计数器 +1）；修复前落点偏一半，根因是 `hyprctl monitors` 报物理尺寸而布局用逻辑尺寸 |
-| AT-SPI | 未通过：隔离链路里 `org.a11y.Status.IsEnabled` 为 false，注册表无法激活 |
+| 指针点击 | 通过（计数器 +1） |
+| AT-SPI 树与 `niri_activate` | 通过（5 个节点，计数器再 +1） |
 
-Hyprland 0.57 把关键字 dispatcher 换成了 Lua 表达式（`hl.dsp.focus(...)`、`hl.dsp.window.move(...)`、`hl.dsp.window.float(...)`）。插件现在按 `hyprctl -j version` 的版本号在 Lua 与旧式关键字之间切换。
+两处环境要点，供复现参考：
 
-因此 Hyprland 目前**不对外声明支持**，README 仍标为实验性。AT-SPI 走的是 D-Bus，与合成器无关，已在 niri 与 Sway 上验证；这里失败属隔离会话缺少无障碍会话状态，需要在真实 Hyprland 桌面上补验。
+- `hyprctl monitors` 报的是模式分辨率（物理像素），而窗口布局与客户端几何是逻辑坐标，输出矩形必须除以 `scale`。早期版本在 `scale = 2` 上点击偏移一半。
+- 隔离会话里 `at-spi2-registryd` 无法经 D-Bus 激活（其服务文件用 systemd 单元，而这里没有用户管理器），需要在私有无障碍总线上手动启动，`AT_SPI_BUS_ADDRESS` 指向 `org.a11y.Bus.GetAddress` 的返回值。
+
+仍未覆盖：物理多显示器与混合缩放组合。Hyprland 在 README 中仍标为实验性。
 
 真实会话请按下列步骤各做一次，未通过前不要对外声明支持：
 

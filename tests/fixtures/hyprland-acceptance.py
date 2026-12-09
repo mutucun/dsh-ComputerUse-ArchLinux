@@ -136,20 +136,30 @@ print('monitors:', [(m['name'], m['width'], m['height']) for m in monitors])
 # one stays relative; only the nested launches above need an absolute path.
 inner = dict(hypr_env, WAYLAND_DISPLAY=wayland_socket(HYPR_RT), HYPRLAND_INSTANCE_SIGNATURE=sig)
 
-# Accessibility needs its own bus, which a bare dbus-daemon does not start.
-# Activation is retried once: the registry sometimes loses the first request while
-# the session bus is still settling.
-for attempt in range(2):
-    subprocess.run(['/usr/lib/at-spi-bus-launcher', '--launch-immediately'],
-                   env=dict(base, WAYLAND_DISPLAY=inner['WAYLAND_DISPLAY'], XDG_RUNTIME_DIR=inner['XDG_RUNTIME_DIR']),
-                   capture_output=True, text=True)
-    probe = subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path', '/org/a11y/bus',
-                            '--method', 'org.freedesktop.DBus.Properties.Get', 'org.a11y.Status', 'IsEnabled'],
-                           env=base, capture_output=True, text=True)
-    print(f'at-spi attempt {attempt + 1}: rc={probe.returncode} {probe.stdout.strip()[:40]} {probe.stderr.strip()[:80]}')
-    if probe.returncode == 0:
-        break
-    time.sleep(1.0)
+# Accessibility needs its own bus. The launcher must stay resident: it owns
+# org.a11y.Bus and starts the registry on the private accessibility bus, so a
+# one-shot invocation leaves clients without a registry to reach.
+start(['/usr/lib/at-spi-bus-launcher', '--launch-immediately'], inner, ROOT / 'atspi.log')
+
+
+def a11y_address():
+    result = subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.a11y.Bus',
+                             '--object-path', '/org/a11y/bus', '--method', 'org.a11y.Bus.GetAddress'],
+                            env=inner, capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip().strip('()').strip("',") or None
+
+
+a11y = wait_for(a11y_address, 15, 'accessibility bus')
+# The registry cannot be D-Bus activated here (its service uses a systemd unit and
+# this session has no user manager), so start it on the private accessibility bus.
+start(['/usr/lib/at-spi2-registryd'], dict(inner, AT_SPI_BUS_ADDRESS=a11y), ROOT / 'registryd.log')
+wait_for(lambda: subprocess.run(['gdbus', 'call', '--address', a11y, '--dest', 'org.a11y.atspi.Registry',
+                                 '--object-path', '/org/a11y/atspi/registry',
+                                 '--method', 'org.freedesktop.DBus.Peer.Ping'],
+                                capture_output=True, text=True).returncode == 0,
+         15, 'accessibility registry')
 
 app_dir = ROOT / 'app'
 app_dir.mkdir()
