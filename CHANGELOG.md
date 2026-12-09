@@ -1,0 +1,41 @@
+# 变更日志
+
+按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
+
+## 0.5.0
+
+- 新增 X11 后端：`xdotool` 枚举与 XTest 输入、`import` 截图、`xprop` 读窗口属性、`xrandr` 取输出几何。
+- 新增 `desktop`、`display` 与 X11 命令配置；`auto` 优先 Wayland，否则用 `DISPLAY`。
+- X11 隔离会话（headless Sway + Xwayland）全流程验收通过。
+
+## 0.4.0
+
+- 抽出 `Desktop` 接缝：截图、指针、键盘、无障碍与窗口动作统一，`backend.ts` 只保留快照、校验、队列与附件。
+- Wayland 成为接缝的一个实现，合成器差异下沉到 `WindowLayer`。
+- 新增 `docs/architecture.md`。
+
+## 0.3.4 / 0.3.3 / 0.3.2
+
+- 0.3.2：支持 Hyprland 0.57 的 Lua dispatcher；修正 Hyprland 输出缩放（`monitors` 报物理尺寸）。
+- 0.3.3：Hyprland 隔离链路验收通过，记录 AT-SPI 在隔离会话中的启动方式。
+- 0.3.4：明确上游只支持 niri，本项目是多合成器扩展而非等价移植。
+
+## 0.3.1
+
+- 修复键盘首字丢失：`wtype` 建键位表后合成器异步应用，首个按键常被丢弃，加入 `keyboardSettleMs`（默认 150 ms）。
+- 修复缺少 UTF-8 locale 时非 ASCII 输入静默失败：透传 `LANG`/`LC_ALL`/`LC_CTYPE`，都缺失时补 `LC_CTYPE=C.UTF-8`。
+- 修复 Sway 工作区名与 `output` 字段解析、工作区激活判定。
+
+## 0.3.0
+
+- 抽出窗口层接缝，新增 Sway 与 Hyprland 后端。
+- 新增 `compositor`、`swayCommand`、`hyprctlCommand`。
+
+## 0.2.0
+
+- `pythonCommand` 默认改为 `auto`：自动准备 `python-wayland` 虚拟环境，首次启动需联网。
+- 新增 `autoProvision`、`dataDir`、`pipIndexUrl`、`provisionTimeoutMs`。
+
+## 0.1.0
+
+- 首个预览版：niri 后端，六个原生工具，默认只读。
