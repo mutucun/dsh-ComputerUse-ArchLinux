@@ -1,6 +1,11 @@
-# v0.5.1
+# v0.5.2
 
 面向 **Arch Linux**，在 DSH `0.2.2-rc.5`、Node.js 24+ 上运行。
+
+## 文档与可复现性
+
+- 三个隔离验收脚本改为从自身位置推导项目根目录，不再写死作者的家目录；解释器按 `DSH_ACCEPTANCE_PYTHON` → `.venv/bin/python` → `.venv-host/bin/python` 顺序挑选第一个能 `import wayland, gi` 的，找不到就报错退出。
+- `docs/testing.md` 新增「隔离验收的复现」：系统包、venv 准备、三条可直接粘贴的命令、判定标准与失败时的日志位置。
 
 ## 修复
 
@@ -29,5 +34,5 @@
 
 ```sh
 dsh plugin --profile web remove dsh-computer-use-archlinux
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.5.1.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.5.2.tgz
 ```

@@ -16,9 +16,31 @@ DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:deskto
 
 这个测试启动独立合成器和测试应用。物理显示器的组合、渲染缩放和桌面会话通过下方步骤另行验收。
 
-## 其他合成器验收（待执行）
+## 隔离验收的复现
 
-Sway 与 Hyprland 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-acceptance.py` 在隔离的无头 Sway 1.12 会话（独立 `XDG_RUNTIME_DIR`、私有 D-Bus、headless 1920×1080 输出）中实测，结果为全部通过：
+三个隔离验收脚本（Sway、Hyprland、X11）都以自身位置推导项目根目录，可在任意目录运行，结束时回收全部进程与临时目录。共同前置：
+
+```sh
+sudo pacman -S --needed sway grim wtype python-gobject at-spi2-core xdotool imagemagick xorg-xwayland
+# Hyprland 另需：sudo pacman -S --needed hyprland
+pnpm install --frozen-lockfile
+python3 -m venv --system-site-packages .venv-host
+.venv-host/bin/python -m pip install 'python-wayland==1.0.0'
+```
+
+脚本按 `DSH_ACCEPTANCE_PYTHON` → `.venv/bin/python` → `.venv-host/bin/python` 的顺序，挑第一个能 `import wayland, gi` 的解释器；都不行就报错退出，不会静默失败。
+
+| 验收 | 命令 |
+| --- | --- |
+| Sway | `python3 tests/fixtures/sway-acceptance.py "$(mktemp -d)"` |
+| Hyprland | `python3 tests/fixtures/hyprland-acceptance.py "$(mktemp -d)"` |
+| X11 | `python3 tests/fixtures/x11-acceptance.py "$(mktemp -d)"` |
+
+每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。判定标准：`"ok": true`、文本为 `你好 sway`、`count` 为 2（点击与 AT-SPI 激活各 +1）。失败时该目录里的 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 是首要线索。
+
+## Sway
+
+Sway 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-acceptance.py` 在隔离的无头 Sway 1.12 会话（独立 `XDG_RUNTIME_DIR`、私有 D-Bus、headless 1920×1080 输出）中实测，结果为全部通过：
 
 | 能力 | Sway 实测 |
 | --- | --- |
