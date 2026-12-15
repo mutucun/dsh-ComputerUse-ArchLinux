@@ -2,6 +2,10 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.6.1
+
+- `engines.dsh` 与 `peerDependencies` 改为显式预发布分支范围，避免 pnpm/npm 默认 semver 排除 `0.3.0-rc.1`。
+
 ## 0.6.0
 
 - 兼容 DSH `0.3.0-rc.1`：放宽 `engines.dsh` 与 `peerDependencies` 范围；移除对内部子路径 `@deepseek-ai/dsh-computer-use/brand` 的依赖。
