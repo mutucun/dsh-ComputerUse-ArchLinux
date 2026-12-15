@@ -84,6 +84,10 @@ Sway 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-
 
 已知差异：Sway 的平铺容器带边框与间隙，窗口矩形取自实际几何；Hyprland 的窗口 id 由十六进制地址换算，浮动态用 `togglefloating` 按当前状态判定。
 
+## DSH 0.3.0-rc.1 兼容性
+
+2026-12-15 在 DSH `0.3.0-rc.1` 的隔离 profile 中加载 `0.6.0`：六个工具注册成功，`niri_observe` 列出 `eDP-1`、`DP-1` 与 10 个窗口，`niri_capture`（`area: output`）返回 2048×1280 的 PNG。输入动作未在 0.3.0 上重新实测。
+
 ## X11
 
 `tests/fixtures/x11-acceptance.py` 在私有 headless Sway 里启动 `Xwayland :97`，不触碰操作者桌面。2026-12-09 实测全部通过：

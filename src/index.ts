@@ -1,12 +1,14 @@
 /** Compositor selection, session environment and provider activation. */
 import { isAbsolute } from 'node:path'
 import type { Context, Fiber } from '@deepseek-ai/cordis'
-import { ComputerUseProviderName } from '@deepseek-ai/dsh-computer-use/brand'
 import LocalSubprocess from '@deepseek-ai/dsh-subprocess-local'
 import type {} from '@deepseek-ai/dsh-computer-use'
 import type {} from '@deepseek-ai/dsh-attachment'
 import type {} from '@deepseek-ai/dsh-tools'
 import { Config } from './config.ts'
+
+/** Provider name type derived from the registry, so no internal brand subpath is needed. */
+type ProviderName = Parameters<Context['computerUse']['register']>[0]
 import { LocalCommands } from './commands.ts'
 import { DesktopBackend } from './backend.ts'
 import { makeHelper } from './helper.ts'
@@ -113,7 +115,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     return child?.dispose()
   }, { global: true })
   ctx.effect(function* () {
-    yield ctx.computerUse.register(ComputerUseProviderName(desktopKind === 'x11' ? 'x11' : compositor))
+    yield ctx.computerUse.register((desktopKind === 'x11' ? 'x11' : compositor) as ProviderName)
     child = ctx.plugin({ name: 'computer-use-session', inject, async apply(inner: Context) {
       inner.on('internal/plugin', fiber => {
         if (fiber === inner.fiber && fiber.uid === null) lifetime.abort(new Error('Computer-use provider unloaded'))

@@ -1,6 +1,6 @@
 {
   "name": "dsh-computer-use-archlinux",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Computer Use for DeepSeek Harness on Arch Linux and niri.",
   "type": "module",
   "license": "MIT",
@@ -43,7 +43,7 @@
   ],
   "engines": {
     "node": ">=24",
-    "dsh": "0.2.2-rc.5"
+    "dsh": ">=0.2.2-rc.5 <0.4.0"
   },
   "os": [
     "linux"
@@ -58,7 +58,8 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.2.2-rc.5": "compatible"
+        "0.2.2-rc.5": "compatible",
+        "0.3.0-rc.1": "compatible"
       }
     }
   },
@@ -75,16 +76,16 @@
     "zod": "^4.1.12"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-attachment": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-computer-use": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-timeout": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/cordis": ">=4.1.0 <5.0.0",
+    "@deepseek-ai/dsh-attachment": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-computer-use": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-subprocess": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-subprocess-local": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-timeout": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.4.0",
+    "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.1.0",

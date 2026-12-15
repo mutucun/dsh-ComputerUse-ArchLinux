@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh.md)
 
-A native DeepSeek Harness plugin for the current niri desktop. It discovers windows and outputs, returns screenshots to vision-capable models, and uses niri IPC, Wayland virtual input and AT-SPI to operate the desktop. The initial target is DSH `0.2.2-rc.5` on Arch Linux with niri `26.04` and Node.js 24 or newer. See [verification status](docs/testing.md).
+A native DeepSeek Harness plugin for the current niri desktop. It discovers windows and outputs, returns screenshots to vision-capable models, and uses niri IPC, Wayland virtual input and AT-SPI to operate the desktop. It targets DSH `0.2.2-rc.5` and `0.3.0-rc.1` on Arch Linux with niri `26.04` and Node.js 24 or newer. See [verification status](docs/testing.md).
 
 ## Install
 

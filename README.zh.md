@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-让 DeepSeek Harness 观察和操作当前 niri 桌面。首版面向 **Arch Linux、niri 26.04、DSH 0.2.2-rc.5、Node.js 24+**，支持截图、窗口聚焦、点击拖拽、键盘输入以及应用提供的 AT-SPI 控件操作。使用支持图像的模型查看截图。实机验收状态见[测试说明](docs/testing.md)。
+让 DeepSeek Harness 观察和操作当前 niri 桌面。面向 **Arch Linux、niri 26.04、DSH 0.2.2-rc.5 / 0.3.0-rc.1、Node.js 24+**，支持截图、窗口聚焦、点击拖拽、键盘输入以及应用提供的 AT-SPI 控件操作。使用支持图像的模型查看截图。实机验收状态见[测试说明](docs/testing.md)。
 
 ## 安装
 
