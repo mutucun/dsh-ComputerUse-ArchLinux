@@ -1,18 +1,29 @@
-# v0.6.1
+# v0.7.0
 
-兼容 DSH `0.3.0-rc.1`，并修正预发布版本的范围声明。
+扩展 Linux 桌面支持，兼容现有 DSH 0.2.2-rc.5 至 0.3.0-rc.4 版本线。
 
-## 修复
+## 新增
 
-- `engines.dsh` 与 `peerDependencies` 改为显式分支：`>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0`。此前写作 `>=0.2.2-rc.5 <0.4.0`，DSH 自己的兼容检查因 `includePrerelease` 能通过，但 pnpm/npm 的默认 semver 会排除 `0.3.0-rc.1`，严格 peer 检查可能报不匹配。
+- 通用 Wayland foreign-toplevel 适配器，支持 `wlr-foreign-toplevel-management` 的列表/聚焦与 `ext-foreign-toplevel-list` 的只读列表。缺少窗口几何时明确降级为输出截图。
+- xdg-desktop-portal 适配器，支持 ScreenCast 和 RemoteDesktop 的用户授权、PipeWire 单帧 PNG、键盘/指针输入、撤销、EOF、SIGTERM、EOS 和空闲回收。
+- X11 EWMH/RandR 多屏窗口归属、活动桌面与无窗口管理器回退，Xwayland 首次输入的 XTest 初始化。
+- `accessibilityTargets` 独立语义目标列表，generic Wayland 没有窗口 PID 时仍可用唯一 PID/标题组合进行 AT-SPI 操作。
 
 ## 验证
 
-- 34 个 TypeScript 测试、5 个 Python 测试、类型检查与 lint 通过。
-- 在 DSH `0.3.0-rc.1` 的隔离 profile 中加载：六个工具注册成功，`niri_observe`、`niri_capture` 正常（与 0.6.0 相同的运行代码）。
+- 50 个 TypeScript 测试、27 个 helper/foreign/portal Python 测试、类型检查与 lint 通过。
+- 通用 Wayland 私有 Sway 验收通过：识别、聚焦、1920×1080 输出截图、中文输入、点击、AT-SPI 目标和激活，最终 count 2。
+- X11 私有 Xwayland + EWMH 验收通过：识别、聚焦、1916×1051 窗口截图、中文输入、点击和 AT-SPI 激活，最终 count 2。
+- GNOME/KDE 的真实系统授权窗口仍需在对应桌面手动确认，当前标记为待实测。
+
+## 已知限制
+
+- 通用 Wayland 协议没有可靠窗口几何，默认只能使用 `area: output`。ext foreign-toplevel 只读，不能聚焦。
+- Portal 只分享用户在系统对话框选择的一个显示器，不管理应用窗口；输入需要 `readOnly: false` 和 RemoteDesktop 授权。
+- X11 无窗口管理器时只能发现可见且有标题的窗口；浮动/平铺没有可移植语义。
 
 ## 升级
 
 ```sh
-dsh plugin --profile web add ./dsh-computer-use-archlinux-0.6.1.tgz
+dsh plugin --profile web add ./dsh-computer-use-archlinux-0.7.0.tgz
 ```

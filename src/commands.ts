@@ -10,6 +10,11 @@ export interface Commands {
 /** Delegate environment scrubbing, deadlines and process-tree termination to Harness. */
 export class LocalCommands implements Commands {
   constructor(private readonly runtime: SubprocessRuntime, private readonly config: Config, private readonly env: Record<string, string>) {}
+  /** A portal session must keep the same D-Bus connection across calls. */
+  pipe(argv: string[]) {
+    return this.runtime.spawn({ argv, cwd: homedir(), env: this.env, graceMs: this.config.terminationGraceMs,
+      stdio: { stdin: 'pipe', stdout: 'pipe', stderr: { maxBytes: this.config.maxOutputBytes } } })
+  }
   /** Run one argv vector and await its complete managed range.
    * @param argv - executable and literal arguments.
    * @param signal - caller and plugin lifetime cancellation.
@@ -45,9 +50,9 @@ export class DesktopQueue {
    * @param body - one complete observation or action.
    * @returns the body's result without suppressing failure.
    */
-  run<T>(signal: AbortSignal, body: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  run<T>(signal: AbortSignal, body: (signal: AbortSignal) => Promise<T>, timeoutMs = this.timeoutMs): Promise<T> {
     if (this.pending >= this.limit) return Promise.reject(new Error('Niri action queue is full'))
-    const combined = AbortSignal.any([signal, this.lifetime.signal, AbortSignal.timeout(this.timeoutMs)])
+    const combined = AbortSignal.any([signal, this.lifetime.signal, AbortSignal.timeout(timeoutMs)])
     this.pending++
     const task = this.tail.then(() => { combined.throwIfAborted(); return body(combined) }).finally(() => { this.pending-- })
     // Only the drain chain contains failures; the caller receives the rejecting task.

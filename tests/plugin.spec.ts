@@ -116,3 +116,35 @@ it('dispatches stable workspace IDs via the niri socket helper', async () => {
     operation: 'window_action', action: { MoveWindowToWorkspace: { window_id: 7, reference: { Id: 8 }, focus: true } },
   })
 })
+
+it('resolves semantic targets without sharing a screen and honors read-only and app filters', async () => {
+  const f = await setup({ compositor: 'portal' })
+  await f.provider.await()
+  const result = await f.successful('niri_observe', {})
+  const { accessibilityTargets } = z.object({ data: z.object({ accessibilityTargets: z.array(z.object({ id: z.number(), pid: z.number() })) }) }).parse(result.value).data
+  expect(accessibilityTargets[0]!.pid).toBe(123)
+  const tree = await f.successful('niri_accessibility', { windowId: accessibilityTargets[0]!.id })
+  const { snapshotId } = z.object({ data: z.object({ snapshotId: z.string() }) }).parse(tree.value).data
+  expect((await f.call('niri_activate', { snapshotId, path: [0], action: 'click' })).isError).toBe(true)
+  expect(await readFile(join(f.root, 'portal.jsonl'), 'utf8')).not.toContain('"open"')
+  const restricted = await setup({ compositor: 'portal', allowedAppIds: ['fixture'] })
+  await restricted.provider.await()
+  expect((await restricted.successful('niri_observe', {})).value).toMatchObject({ data: { windows: [], accessibilityTargets: [] } })
+  expect((await restricted.call('niri_capture', { windowId: 0, area: 'output' })).isError).toBe(true)
+})
+
+it('opens the portal only on explicit output capture and discards revoked grants', async () => {
+  const f = await setup({ compositor: 'portal', accessibility: false, readOnly: false })
+  await f.provider.await()
+  const observe = await f.successful('niri_observe', {})
+  expect(observe.value).toMatchObject({ data: { windows: [{ id: 0, targetKind: 'portal', is_focused: false }] } })
+  expect((await f.call('niri_capture', { windowId: 0 })).isError).toBe(true)
+  const events = async () => (await readFile(join(f.root, 'portal.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+  expect(await events()).toEqual([{ operation: 'probe' }])
+  const capture = await f.successful('niri_capture', { windowId: 0, area: 'output' })
+  const { snapshotId } = z.object({ data: z.object({ snapshotId: z.string() }) }).parse(capture.value).data
+  expect(await events()).toContainEqual({ operation: 'open', input: true })
+  await writeFile(join(f.root, 'revoked'), 'yes')
+  expect((await f.call('niri_input', { snapshotId, action: { kind: 'text', text: 'stale' } })).isError).toBe(true)
+  expect((await events()).some(e => e.operation === 'type')).toBe(false)
+})

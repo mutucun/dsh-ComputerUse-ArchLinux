@@ -18,6 +18,9 @@ export interface Desktop {
   readonly name: string
   /** Verify prerequisites once at startup; returns the capability record to publish. */
   initialize(signal: AbortSignal): Promise<unknown>
+  /** User-mediated sources resolve their geometry after the user chooses a display. */
+  prepareCapture?(windowId: number, area: Frame['area'], owner: object | undefined, signal: AbortSignal): Promise<void>
+  dispose?(): Promise<void>
   /** Read windows, workspaces and logical outputs. */
   state(signal: AbortSignal): Promise<DesktopState>
   /** Dispatch one semantic window action; identity has already been rechecked. */

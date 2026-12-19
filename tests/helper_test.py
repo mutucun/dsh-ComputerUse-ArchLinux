@@ -32,6 +32,15 @@ class Node:
 
 
 class HelperTests(unittest.TestCase):
+    def test_accessibility_inventory_keeps_only_unique_pid_title_pairs(self):
+        desktop_node = Node('Desktop', children=[Node('App', children=[Node('Repeated'), Node('Unique'), Node('Repeated')]),
+                                                Node('Other', children=[Node('Unique')], pid=8)])
+        atspi = types.SimpleNamespace(get_desktop=lambda _index: desktop_node, set_timeout=lambda *_args: None)
+        modules = {'gi': types.SimpleNamespace(require_version=lambda *_args: None), 'gi.repository': types.SimpleNamespace(Atspi=atspi)}
+        with patch.dict(sys.modules, modules):
+            result = desktop.accessibility(dict(operation='list_accessible', maxNodes=20, timeoutMs=1000, maxTextLength=100))
+            self.assertEqual(result['targets'], [{'pid': 42, 'title': 'Unique'}, {'pid': 8, 'title': 'Unique'}])
+
     def test_window_action_uses_niri_socket_and_checks_acknowledgement(self):
         action = {"FocusWindow": {"id": 7}}
         with patch.dict(desktop.os.environ, {"NIRI_SOCKET": "/tmp/niri-fixture.sock"}), patch.object(desktop.socket, "socket") as socket:

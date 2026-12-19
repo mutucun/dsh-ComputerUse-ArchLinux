@@ -6,7 +6,14 @@ import type { DesktopState } from '../state.ts'
 import { transformName, windowOnOutput, type WindowLayer, type WindowRequest } from '../windows.ts'
 
 const Rect = z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })
-const OutputNode = z.object({ name: z.string(), active: z.boolean(), rect: Rect, scale: z.number().positive(), transform: z.union([z.string(), z.number()]) })
+const OutputNode = z.object({ name: z.string(), active: z.boolean(), rect: Rect, scale: z.number().positive(), transform: z.union([z.string(), z.number()]), current_workspace: z.string().nullable().optional() })
+
+/** Sway IPC spells rotations clockwise, wl_output.transform is counterclockwise. */
+function swayTransform(value: string | number) {
+  const name = transformName(value)
+  const swapped = { '90': '270', '270': '90', Flipped90: 'Flipped270', Flipped270: 'Flipped90' } as const
+  return name in swapped ? swapped[name as keyof typeof swapped] : name
+}
 /** Sway nests containers arbitrarily; only these fields decide identity and geometry. */
 interface Node {
   id: number
@@ -70,13 +77,14 @@ export class SwayWindows implements WindowLayer {
         workspaceId: workspace.id, focused: node.focused === true, output: target.rect, rect: node.rect,
       }))
     }
-    // Sway marks the focused container, not its workspace, so an active workspace is one holding it.
+    // Older IPC versions omit current_workspace. The focused client still identifies its workspace.
     const focusedWorkspaces = new Set(located.filter(item => item.node.focused === true).map(item => item.workspace.id))
     const workspaces: DesktopState['workspaces'] = []
     const visit = (node: Node): void => {
       if (node.type === 'workspace') {
         workspaces.push({ id: node.id, idx: node.num ?? 0, name: node.name, output: node.output ?? null,
-          is_active: node.focused === true || node.visible === true || focusedWorkspaces.has(node.id) })
+          is_active: node.focused === true || node.visible === true || focusedWorkspaces.has(node.id)
+            || (node.name !== null && geometry.get(node.output ?? '')?.current_workspace === node.name) })
       }
       for (const child of [...(node.nodes ?? []), ...(node.floating_nodes ?? [])]) visit(child)
     }
@@ -85,7 +93,7 @@ export class SwayWindows implements WindowLayer {
       windows, workspaces,
       outputs: Object.fromEntries(outputs.map(output => [output.name, { logical: {
         x: output.rect.x, y: output.rect.y, width: output.rect.width, height: output.rect.height,
-        scale: output.scale, transform: transformName(output.transform),
+        scale: output.scale, transform: swayTransform(output.transform),
       } }])),
     }
   }

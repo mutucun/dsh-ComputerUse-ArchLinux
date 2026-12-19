@@ -8,6 +8,9 @@ const pair = z.tuple([z.number().finite(), z.number().finite()])
 export const Window = z.object({
   id, title: z.string().nullable(), app_id: z.string().nullable(), pid: id.nullable(),
   workspace_id: id.nullable(), is_focused: z.boolean(),
+  output: z.string().optional(), visible: z.boolean().optional(),
+  targetKind: z.enum(['output', 'portal', 'accessibility']).optional(),
+  sessionId: z.string().optional(),
   layout: z.object({ tile_pos_in_workspace_view: pair.nullable(), window_offset_in_tile: pair, window_size: pair }),
 })
 /** Workspace ids remain stable across index changes. */
@@ -19,6 +22,7 @@ export interface DesktopState {
   windows: z.infer<typeof Window>[]
   workspaces: z.infer<typeof Workspace>[]
   outputs: Record<string, z.infer<typeof Output>>
+  notices?: string[]
 }
 /** A visible client rectangle, in output-local logical pixels. */
 export interface Frame {
@@ -47,10 +51,10 @@ export function frameFor(state: DesktopState, windowId: number, area: 'window' |
   const window = state.windows.find(item => item.id === windowId)
   if (!window) throw new Error('Window no longer exists; observe again')
   const workspace = state.workspaces.find(item => item.id === window.workspace_id)
-  const name = workspace?.output
+  const name = window.output ?? workspace?.output
   const output = name ? state.outputs[name]?.logical : undefined
   const position = window.layout.tile_pos_in_workspace_view
-  if (!name || !output || !workspace?.is_active) throw new Error('Window is not visible; focus it with niri_window, then capture again')
+  if (!name || !output || window.visible === false || (window.workspace_id !== null && !workspace?.is_active)) throw new Error('Window is not visible; focus it with niri_window, then capture again')
   if (area === 'window' && !position) throw new Error('Window position is not available; explicitly request area: output, or use AT-SPI')
   const x = area === 'output' ? 0 : Math.ceil(position![0] + window.layout.window_offset_in_tile[0])
   const y = area === 'output' ? 0 : Math.ceil(position![1] + window.layout.window_offset_in_tile[1])

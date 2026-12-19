@@ -1,6 +1,6 @@
 {
   "name": "dsh-computer-use-archlinux",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Computer Use for DeepSeek Harness on Arch Linux and niri.",
   "type": "module",
   "license": "MIT",
@@ -68,7 +68,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint src tests",
     "test": "pnpm build && vitest run tests/unit.spec.ts tests/python.spec.ts tests/windows.spec.ts tests/x11.spec.ts tests/plugin.spec.ts",
-    "test:helper": "python3 -m unittest discover -s tests -p helper_test.py",
+    "test:helper": "python3 -m unittest discover -s tests -p '*_test.py'",
     "test:desktop": "pnpm build && vitest run tests/desktop.spec.ts",
     "prepack": "pnpm build"
   },

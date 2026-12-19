@@ -12,7 +12,10 @@ export interface Config {
   xpropCommand: string
   xrandrCommand: string
   importCommand: string
-  compositor: 'auto' | 'niri' | 'sway' | 'hyprland'
+  compositor: 'auto' | 'niri' | 'sway' | 'hyprland' | 'generic' | 'portal'
+  portalTimeoutMs: number
+  portalIdleMs: number
+  allowOutputInput: boolean
   niriCommand: string
   swayCommand: string
   hyprctlCommand: string
@@ -53,7 +56,9 @@ export const Config = s.object({
   xpropCommand: command('xprop'),
   xrandrCommand: command('xrandr'),
   importCommand: command('import'),
-  compositor: s.union(['auto', 'niri', 'sway', 'hyprland'] as const).default('auto'),
+  compositor: s.union(['auto', 'niri', 'sway', 'hyprland', 'generic', 'portal'] as const).default('auto'),
+  portalTimeoutMs: duration(90_000), portalIdleMs: duration(120_000),
+  allowOutputInput: s.boolean().default(false),
   niriCommand: command('niri'),
   swayCommand: command('swaymsg'),
   hyprctlCommand: command('hyprctl'),

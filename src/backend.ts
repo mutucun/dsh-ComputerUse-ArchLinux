@@ -8,6 +8,7 @@ import { DesktopQueue } from './commands.ts'
 import { frameFor, mapPoint, type DesktopState, type Frame } from './state.ts'
 import { allowedWindows, type WindowRequest } from './windows.ts'
 import type { Desktop } from './desktop.ts'
+import { targetId } from './windows/generic.ts'
 
 /** Opaque, activation-local observation capability. */
 export const SnapshotId = z.string().uuid().brand<'NiriSnapshotId'>()
@@ -22,9 +23,12 @@ export const Input = z.discriminatedUnion('kind', [
     button: z.enum(['left', 'right', 'middle']).default('left'), toX: z.number().finite().optional(), toY: z.number().finite().optional(),
     axis: z.enum(['vertical', 'horizontal']).default('vertical'), amount: z.number().min(-1000).max(1000).optional() })),
 ])
-type Snapshot = { owner: object | undefined; expires: number; frame: Frame } & (
-  | { kind: 'image'; image: ImageAttachmentRef }
-  | { kind: 'tree'; nodes: z.infer<typeof AccessibleNode>[] }
+const AccessibleIdentity = z.object({ pid: z.number().int().positive(), title: z.string().min(1) })
+const AccessibleList = z.object({ targets: z.array(AccessibleIdentity) })
+type SemanticTarget = { id: number; pid: number; title: string; fingerprint?: string }
+type Snapshot = { owner: object | undefined; expires: number } & (
+  | { kind: 'image'; image: ImageAttachmentRef; frame: Frame }
+  | { kind: 'tree'; nodes: z.infer<typeof AccessibleNode>[]; target: SemanticTarget }
 )
 
 /** Stateful provider implementation; the plugin owns its queue and all registrations. */
@@ -32,6 +36,7 @@ export class DesktopBackend {
   readonly queue: DesktopQueue
   private readonly snapshots = new Map<z.infer<typeof SnapshotId>, Snapshot>()
   private capabilities: unknown
+  get captureTimeoutMs() { return this.desktop.prepareCapture ? this.config.portalTimeoutMs : this.config.commandTimeoutMs }
   constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore,
     private readonly desktop: Desktop) {
     this.queue = new DesktopQueue(config.maxPendingCalls, config.commandTimeoutMs)
@@ -58,7 +63,16 @@ export class DesktopBackend {
    * @returns current state and the selected session's capabilities.
    */
   async observe(signal: AbortSignal) {
-    return { ...await this.state(signal), capabilities: this.capabilities, readOnly: this.config.readOnly.get() }
+    const state = await this.state(signal)
+    const result = { ...state, capabilities: this.capabilities, readOnly: this.config.readOnly.get() }
+    if (!this.independentAccessibility()) return result
+    try {
+      return { ...result, accessibilityTargets: await this.accessibleTargets(signal) }
+    } catch (error) {
+      signal.throwIfAborted()
+      return { ...result, accessibilityTargets: [], notices: [...(state.notices ?? []),
+        `AT-SPI unavailable: ${String(error).split('\n')[0]?.slice(0, 160)}`] }
+    }
   }
 
   /** Capture a client rectangle or its entire output without changing the clipboard.
@@ -69,6 +83,7 @@ export class DesktopBackend {
    * @returns a durable image reference and input-coordinate metadata.
    */
   async capture(windowId: number, owner: object | undefined, signal: AbortSignal, area: 'window' | 'output' = 'window') {
+    await this.desktop.prepareCapture?.(windowId, area, owner, signal)
     const frame = frameFor(await this.state(signal), windowId, area)
     const data = await this.desktop.capture(frame, signal)
     if (frameFor(await this.state(signal), windowId, area).fingerprint !== frame.fingerprint) throw new Error('Window changed during capture; capture again')
@@ -108,7 +123,11 @@ export class DesktopBackend {
     this.writable()
     const snapshot = await this.current(id, owner, signal)
     if (snapshot.kind !== 'image') throw new Error('Input requires a screenshot snapshotId')
-    if (!snapshot.frame.window.is_focused) throw new Error('Focus the target window and capture again before input')
+    const { targetKind, is_focused } = snapshot.frame.window
+    const sharedOutput = this.config.allowedAppIds.length === 0 && snapshot.frame.area === 'output' && (
+      (targetKind === 'portal' && this.desktop.name === 'portal') ||
+      (targetKind === 'output' && this.desktop.name === 'generic' && this.config.allowOutputInput))
+    if (!is_focused && !sharedOutput) throw new Error('Focus the target window and capture again before input')
     if (action.kind === 'text' && (action.text.length > this.config.maxTextLength || action.text.includes('\0'))) throw new Error('Text is too long or contains NUL')
     let point: { x: number; y: number } | undefined
     let target: { x: number; y: number } | undefined
@@ -140,9 +159,9 @@ export class DesktopBackend {
    * @returns semantic node paths, actions and a scoped snapshot id.
    */
   async tree(windowId: number, owner: object | undefined, signal: AbortSignal) {
-    const frame = frameFor(await this.state(signal), windowId, 'output')
-    const tree = Tree.parse(await this.desktop.tree({ ...this.accessibilityRequest(frame), operation: 'tree' }, signal))
-    const snapshotId = this.remember({ kind: 'tree', frame, owner, expires: Date.now() + this.config.snapshotTtlMs, nodes: tree.nodes })
+    const target = await this.semanticTarget(windowId, signal)
+    const tree = Tree.parse(await this.desktop.tree({ ...this.accessibilityRequest(target), operation: 'tree' }, signal))
+    const snapshotId = this.remember({ kind: 'tree', target, owner, expires: Date.now() + this.config.snapshotTtlMs, nodes: tree.nodes })
     return { snapshotId, windowId, ...tree }
   }
 
@@ -162,17 +181,34 @@ export class DesktopBackend {
     if (!node || !node.actions.includes(action)) throw new Error('Node/action was not advertised in this snapshot')
     this.writable()
     this.snapshots.clear()
-    return z.object({ dispatched: z.literal(true) }).parse(await this.desktop.activate({ ...this.accessibilityRequest(snapshot.frame), operation: 'act', node, action }, signal))
+    return z.object({ dispatched: z.literal(true) }).parse(await this.desktop.activate({ ...this.accessibilityRequest(snapshot.target), operation: 'act', node, action }, signal))
   }
 
   /** Stop pending input before the plugin releases the exclusive provider slot. */
-  async dispose(): Promise<void> { await this.queue.dispose(); this.snapshots.clear() }
+  async dispose(): Promise<void> { await this.queue.dispose(); this.snapshots.clear(); await this.desktop.dispose?.() }
 
-  private writable(): void { if (this.config.readOnly.get()) throw new Error('Niri is read-only; enable input in trusted plugin Settings first') }
-  private accessibilityRequest(frame: Frame) {
+  private writable(): void { if (this.config.readOnly.get()) throw new Error('Desktop is read-only; enable input in trusted plugin Settings first') }
+  private independentAccessibility() { return this.desktop.name === 'generic' || this.desktop.name === 'portal' }
+  private async accessibleTargets(signal: AbortSignal): Promise<SemanticTarget[]> {
+    if (!this.config.accessibility || this.config.allowedAppIds.length) return []
+    const timeoutMs = Math.min(2000, this.config.commandTimeoutMs)
+    const list = AccessibleList.parse(await this.desktop.tree({ operation: 'list_accessible', maxNodes: this.config.maxTreeNodes,
+      maxTextLength: this.config.maxTextLength, timeoutMs }, AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])))
+    return list.targets.map(({ pid, title }) => ({ pid, title, id: 2 ** 50 + targetId('atspi', JSON.stringify([pid, title])) }))
+  }
+  private async semanticTarget(id: number, signal: AbortSignal): Promise<SemanticTarget> {
     if (!this.config.accessibility) throw new Error('Accessibility is disabled in this deployment')
+    if (this.independentAccessibility()) {
+      const matches = (await this.accessibleTargets(signal)).filter(target => target.id === id)
+      if (matches.length !== 1) throw new Error('Use an unambiguous ID from niri_observe.accessibilityTargets')
+      return matches[0]!
+    }
+    const frame = frameFor(await this.state(signal), id, 'output')
     if (frame.window.pid === null || frame.window.title === null) throw new Error('AT-SPI requires a window PID and title')
-    return { pid: frame.window.pid, title: frame.window.title, maxNodes: this.config.maxTreeNodes, maxDepth: this.config.maxTreeDepth, maxTextLength: this.config.maxTextLength, timeoutMs: this.config.commandTimeoutMs }
+    return { id, pid: frame.window.pid, title: frame.window.title, fingerprint: frame.fingerprint }
+  }
+  private accessibilityRequest({ pid, title }: SemanticTarget) {
+    return { pid, title, maxNodes: this.config.maxTreeNodes, maxDepth: this.config.maxTreeDepth, maxTextLength: this.config.maxTextLength, timeoutMs: this.config.commandTimeoutMs }
   }
   private remember(snapshot: Snapshot): z.infer<typeof SnapshotId> {
     for (const [id, item] of this.snapshots) if (item.expires <= Date.now()) this.snapshots.delete(id)
@@ -184,7 +220,10 @@ export class DesktopBackend {
   private async current(id: z.infer<typeof SnapshotId>, owner: object | undefined, signal: AbortSignal): Promise<Snapshot> {
     const snapshot = this.snapshots.get(id)
     if (!snapshot || snapshot.owner !== owner || snapshot.expires <= Date.now()) throw new Error('Unknown, expired, consumed, or foreign snapshotId; observe again')
-    if (frameFor(await this.state(signal), snapshot.frame.window.id, snapshot.frame.area).fingerprint !== snapshot.frame.fingerprint) throw new Error('Focus, identity or window geometry changed; observe again')
+    const changed = snapshot.kind === 'tree'
+      ? JSON.stringify(await this.semanticTarget(snapshot.target.id, signal)) !== JSON.stringify(snapshot.target)
+      : frameFor(await this.state(signal), snapshot.frame.window.id, snapshot.frame.area).fingerprint !== snapshot.frame.fingerprint
+    if (changed) throw new Error('Focus, identity or window geometry changed; observe again')
     if (snapshot.expires <= Date.now()) throw new Error('Snapshot expired during validation; observe again')
     return snapshot
   }

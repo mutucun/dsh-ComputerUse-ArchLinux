@@ -2,6 +2,13 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.7.0
+
+- 扩展到通用 Linux 桌面路径：X11 EWMH/RandR 多屏、通用 Wayland foreign-toplevel、xdg-desktop-portal ScreenCast/RemoteDesktop。
+- 新增门户用户授权、PipeWire 截帧、输入会话撤销/EOF/EOS/超时回收。
+- Xwayland 首次 XTest 输入增加零位移初始化，避免首字丢失。
+- 通用 Wayland 在缺少窗口几何时降级为输出截图，并通过独立 AT-SPI PID/标题目标继续语义激活。
+
 ## 0.6.1
 
 - `engines.dsh` 与 `peerDependencies` 改为显式预发布分支范围，避免 pnpm/npm 默认 semver 排除 `0.3.0-rc.1`。

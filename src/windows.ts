@@ -22,7 +22,7 @@ export interface WindowLayer {
 }
 
 /** Compositors this build can drive. */
-export type Compositor = 'niri' | 'sway' | 'hyprland'
+export type Compositor = 'niri' | 'sway' | 'hyprland' | 'generic' | 'portal'
 
 /** Output transform spelling shared by niri, sway and Hyprland. */
 export type OutputTransform = NonNullable<DesktopState['outputs'][string]['logical']>['transform']

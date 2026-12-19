@@ -34,6 +34,18 @@ const swayTree = {
 
 const swayOutputs = [{ name: 'DP-1', active: true, rect: rect(0, 0, 2560, 1440), scale: 1.25, transform: 'normal' }]
 
+it('normalizes clockwise Sway rotations and keeps the visible workspace on an unfocused output', async () => {
+  const tree = structuredClone(swayTree)
+  tree.nodes[0]!.nodes[0]!.nodes[0]!.focused = false
+  for (const [transform, expected] of [['90', '270'], ['270', '90'], ['flipped-90', 'Flipped270'], ['flipped-270', 'Flipped90']]) {
+    const outputs = [{ ...swayOutputs[0], current_workspace: '1', transform }]
+    const commands = new Fixture(argv => argv.includes('get_tree') ? tree : outputs)
+    const state = await new SwayWindows(commands, Config({})).state(new AbortController().signal)
+    expect(state.outputs['DP-1']?.logical?.transform).toBe(expected)
+    expect(state.workspaces[0]?.is_active).toBe(true)
+  }
+})
+
 it('maps a sway tree onto the shared state shape and filters hidden workspaces', async () => {
   const commands = new Fixture(argv => argv.includes('get_tree') ? swayTree : argv.includes('get_outputs') ? swayOutputs : { major: 1, minor: 10 })
   const layer = new SwayWindows(commands, Config({}))

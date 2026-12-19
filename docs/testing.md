@@ -18,7 +18,7 @@ DSH_NIRI_DESKTOP_TEST=1 DSH_NIRI_PYTHON="$PWD/.venv/bin/python" pnpm test:deskto
 
 ## 隔离验收的复现
 
-三个隔离验收脚本（Sway、Hyprland、X11）都以自身位置推导项目根目录，可在任意目录运行，结束时回收全部进程与临时目录。共同前置：
+四个隔离验收脚本（Sway、通用 Wayland、Hyprland、X11）都以自身位置推导项目根目录，可在任意目录运行，结束时回收全部进程与临时目录。共同前置：
 
 ```sh
 sudo pacman -S --needed sway grim wtype python-gobject at-spi2-core xdotool imagemagick xorg-xwayland
@@ -33,10 +33,11 @@ python3 -m venv --system-site-packages .venv-host
 | 验收 | 命令 |
 | --- | --- |
 | Sway | `python3 tests/fixtures/sway-acceptance.py "$(mktemp -d)"` |
+| 通用 Wayland | `python3 tests/fixtures/sway-acceptance.py "$(mktemp -d)" --compositor generic` |
 | Hyprland | `python3 tests/fixtures/hyprland-acceptance.py "$(mktemp -d)"` |
 | X11 | `python3 tests/fixtures/x11-acceptance.py "$(mktemp -d)"` |
 
-每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。判定标准：`"ok": true`、文本为 `你好 sway`、`count` 为 2（点击与 AT-SPI 激活各 +1）。失败时该目录里的 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 是首要线索。
+每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。原生 Sway、Hyprland、X11 判定标准是 `"ok": true`、文本为 `你好 sway`、`count` 为 2。通用 Wayland 没有可靠窗口 PID 时会从独立的 `accessibilityTargets` 选择唯一的 PID/标题组合，仍应得到 count 2。失败时该目录里的 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 是首要线索。
 
 ## Sway
 
@@ -108,7 +109,17 @@ Sway 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-
 - `float` 与 `tile` 在 X11 没有可移植语义，会明确报错；`focus` 与 `move` 可用（后者依赖 `_NET_WM_DESKTOP`，需要 EWMH 窗口管理器）。
 - 无障碍走同一条 AT-SPI 路径，helper 在 `platform: x11` 时跳过 Wayland socket 校验。
 
-仍未覆盖：真实窗口管理器下的多桌面与装饰边框；混合 DPI。
+托管 Xwayland 模式可用 `python3 tests/fixtures/x11-acceptance.py "$(mktemp -d)" --managed` 验收独立 Sway 的 EWMH 窗口列表。首次 XTest 输入由 helper 先发一次零位移事件，避免 Xwayland 输入后端把首个字符吃掉。
+
+仍未覆盖：真实 X11 桌面窗口管理器下的多桌面、装饰边框与混合 DPI。无窗口管理器回退只能发现可见、有标题的窗口。
+
+## 通用 Wayland
+
+通用路径使用 `wlr-foreign-toplevel-management` 列表和聚焦窗口，使用 `ext-foreign-toplevel-list` 时仅提供只读列表。`wlr-screencopy` 负责输出截图，缺少窗口几何时只接受 `area: output`。窗口 ID 由协议身份和标题、应用标识、输出集合生成，重名窗口会被拒绝聚焦。2026-12-19 在私有 headless Sway 1.12 上实测：识别、聚焦、1920×1080 输出截图、中文输入、点击和独立 AT-SPI 目标激活全部通过，最终 count 2。
+
+## 桌面门户
+
+`compositor: portal` 使用 xdg-desktop-portal ScreenCast/RemoteDesktop、PipeWire 和 GStreamer。`niri_capture` 对 `windowId: 0, area: output` 首次请求时显示系统授权，选择一个显示器后建立带 owner 的会话；只读配置只建立 ScreenCast，输入需要显式 `readOnly: false` 和系统授权。Portal 的私有 D-Bus 测试覆盖 probe、拒绝、授权、PipeWire 帧、PNG 大小限制、撤销、EOF、SIGTERM、空闲 EOS、组合键释放和缺少 GI 的 JSON 错误。GNOME/KDE 的真实系统授权窗口尚未由本机手动验收，标记为 ⏳。
 
 ## 物理桌面手动验收
 

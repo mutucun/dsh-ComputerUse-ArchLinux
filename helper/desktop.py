@@ -28,6 +28,8 @@ def same_compositor():
     """Refuse input when an advertised IPC socket and the Wayland socket differ in owner."""
     display = os.environ["WAYLAND_DISPLAY"]
     display = display if os.path.isabs(display) else os.path.join(os.environ["XDG_RUNTIME_DIR"], display)
+    # python-wayland joins XDG_RUNTIME_DIR and WAYLAND_DISPLAY itself.
+    os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"] = os.path.split(display)
     expected = peer(display)
     for variable in ("NIRI_SOCKET", "SWAYSOCK"):
         path = os.environ.get(variable)
@@ -49,6 +51,8 @@ def wayland_session():
     @wayland_class("wl_registry")
     class Registry(wayland.wl_registry):
         def on_global(self, name, interface, version):
+            if interface in ("zwlr_foreign_toplevel_manager_v1", "ext_foreign_toplevel_list_v1", "zxdg_output_manager_v1"):
+                globals_seen[interface] = (None, version)
             if interface in ("wl_output", "wl_seat", "zwlr_virtual_pointer_manager_v1", "zwp_virtual_keyboard_manager_v1", "zwlr_screencopy_manager_v1"):
                 limit = {"wl_output": 4, "wl_seat": 1, "zwlr_virtual_pointer_manager_v1": 2}.get(interface, 1)
                 bound = self.bind(name, interface, min(limit, version)) if interface in ("wl_output", "wl_seat", "zwlr_virtual_pointer_manager_v1") else None
@@ -136,6 +140,26 @@ def accessibility(request):
     from gi.repository import Atspi
     Atspi.set_timeout(request["timeoutMs"], request["timeoutMs"])
     desktop = Atspi.get_desktop(0)
+    if request["operation"] == "list_accessible":
+        from collections import Counter
+        identities = Counter()
+        remaining = request["maxNodes"]
+        for i in range(min(desktop.get_child_count(), remaining)):
+            app = desktop.get_child_at_index(i)
+            if not app:
+                continue
+            pid = app.get_process_id()
+            if not pid or pid <= 0:
+                continue
+            for j in range(min(app.get_child_count(), remaining)):
+                remaining -= 1
+                window = app.get_child_at_index(j)
+                title = window.get_name() if window else None
+                if title and len(title) <= request["maxTextLength"]:
+                    identities[pid, title] += 1
+            if not remaining:
+                break
+        return {"targets": [{"pid": pid, "title": title} for (pid, title), count in identities.items() if count == 1]}
     candidates = []
     for i in range(desktop.get_child_count()):
         app = desktop.get_child_at_index(i)
@@ -205,22 +229,55 @@ def window_action(action):
     return {"dispatched": True}
 
 
+def prepare_xtest():
+    """Xwayland may consume its first XTest event while negotiating the input backend."""
+    import ctypes as c
+    x11 = c.CDLL('libX11.so.6')
+    x11.XOpenDisplay.restype = c.c_void_p
+    display = c.c_void_p(x11.XOpenDisplay(None))
+    if not display:
+        raise RuntimeError('Cannot open the configured X11 display')
+    try:
+        codes = [c.byref(c.c_int()) for _ in range(3)]
+        if not x11.XQueryExtension(display, b'XTEST', *codes):
+            raise RuntimeError('X11 input requires the XTEST extension')
+        if x11.XQueryExtension(display, b'XWAYLAND', *codes):
+            xtest = c.CDLL('libXtst.so.6')
+            # Unlike xdotool mousemove_relative, this goes through XTEST directly.
+            if not xtest.XTestFakeRelativeMotionEvent(display, 0, 0, c.c_ulong(0)):
+                raise RuntimeError('Failed to initialize Xwayland input')
+            x11.XSync(display, 0)
+        return {"ready": True}
+    finally:
+        x11.XCloseDisplay(display)
+
+
 def main(request):
-    if request.get("platform") != "x11":
+    if request.get("platform") == "x11" and request["operation"] == "prepare_xtest":
+        return prepare_xtest()
+    if request.get("platform") not in ("x11", "portal"):
         same_compositor()
+    if request["operation"] in ("foreign_inventory", "foreign_focus"):
+        import foreign
+        return foreign.inventory() if request["operation"] == "foreign_inventory" else foreign.focus(request["key"])
     if request["operation"] == "check":
         return {"matched": True}
     if request["operation"] == "probe":
         objects, outputs, _sync = wayland_session()
-        if request["accessibility"]:
-            import gi
-            gi.require_version("Atspi", "2.0")
-        return {"protocols": {name: value[1] for name, value in objects.items()}, "outputs": list(outputs), "accessibility": request["accessibility"]}
+        available = request["accessibility"]
+        if available:
+            try:
+                import gi
+                gi.require_version("Atspi", "2.0")
+                from gi.repository import Atspi
+            except (ImportError, ValueError):
+                available = False
+        return {"protocols": {name: value[1] for name, value in objects.items()}, "outputs": list(outputs), "accessibility": available}
     if request["operation"] == "window_action":
         return window_action(request["action"])
     if request["operation"] == "pointer":
         return pointer(request)
-    if request["operation"] in ("tree", "act"):
+    if request["operation"] in ("list_accessible", "tree", "act"):
         return accessibility(request)
     raise ValueError("Unknown helper operation")
 

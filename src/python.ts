@@ -63,9 +63,10 @@ export async function resolvePython(options: {
   commands: Commands
   env: { XDG_DATA_HOME?: string | undefined; HOME?: string | undefined }
   signal: AbortSignal
+  optionalAccessibility?: boolean
 }): Promise<PythonEnvironment> {
   const { config, commands, env, signal } = options
-  const accessibility = config.accessibility
+  const accessibility = config.accessibility && !options.optionalAccessibility
   const directory = dataDirectory(config, env)
   const managed = managedPython(directory)
   const requested = config.pythonCommand
