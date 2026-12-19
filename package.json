@@ -1,12 +1,12 @@
 {
   "name": "dsh-computer-use-archlinux",
-  "version": "0.7.0",
-  "description": "Computer Use for DeepSeek Harness on Arch Linux and niri.",
+  "version": "0.7.1",
+  "description": "Computer Use for DeepSeek Harness on Linux desktops.",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mutucun/dsh-ComputerUse-ArchLinux.git"
+    "url": "git+https://github.com/mutucun/dsh-Linux-Computer-Use.git"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

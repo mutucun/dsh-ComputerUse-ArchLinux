@@ -1,4 +1,4 @@
-# Computer Use for DSH on Arch Linux
+# Computer Use for DSH on Linux
 
 English · [简体中文](README.zh.md)
 
@@ -19,7 +19,7 @@ X11 needs `xdotool`, ImageMagick `import` and `xrandr`. GNOME, KDE and Wayland d
 Install the prebuilt tarball from the directory that contains it. In this checkout it is under `release/`. To build it from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.
 
 ```sh
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
+dsh plugin --profile web add "$PWD/release/dsh-computer-use-archlinux-0.7.0.tgz"
 ```
 
 Restart the profile in the current desktop session. `pythonCommand` defaults to `auto` for native Wayland and uses the system `python3` for X11 and portal adapters. Keep `readOnly: true` for the first start and enable input afterwards.
@@ -50,10 +50,10 @@ Restart the profile in the current desktop session. `pythonCommand` defaults to 
 
 Input is opt-in. When enabling it, start with a disposable application. An output screenshot can include other windows and permit clicks anywhere on that output. Screenshot references are single-use for input. Check the current state again after acting. Screenshot attachments are retained by the DSH profile.
 
-## Roadmap and credits
+## Scope and credits
 
-- Validate portal sessions in GNOME and KDE desktop sessions, including the system consent flow.
-- Add adapters only when a desktop needs behavior beyond the generic Wayland or portal paths. Platform claims follow tested capture, input and window behavior.
-- Publish a versioned release archive and submit the market entry using the [release checklist](docs/releasing.md).
+- Native adapters cover niri, Sway and Hyprland. The generic Wayland adapter covers compositors exposing foreign-toplevel and wlroots capture/input protocols. X11 uses EWMH/RandR where available and has a smaller no-window-manager fallback.
+- The portal adapter covers desktop environments that expose ScreenCast and RemoteDesktop through xdg-desktop-portal. GNOME and KDE still need a manual check of their real consent dialogs on the target session.
+- Platform claims follow protocol capabilities and tested behavior. A distribution is supported when it provides the selected desktop's dependencies and session services. See the [release checklist](docs/releasing.md) for packaging.
 
-Upstream [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) **supports niri only**. This project references and reuses its niri implementation — the window and coordinate model, command execution, tool definitions and the Python Wayland helper all come from that project, and its MIT notice is kept in [LICENSE](LICENSE) — but the scope differs: the niri backend was extracted behind a window-layer seam, Sway and Hyprland backends were added, Python provisioning and DSH bundle packaging are new, and window actions now go over the niri 26.04 IPC socket. An X11 backend is planned as a separate implementation alongside the Wayland ones, so this is a multi-compositor extension rather than an equivalent port.
+Upstream [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) **supports niri only**. This project references and reuses its niri implementation — the window and coordinate model, command execution, tool definitions and the Python Wayland helper all come from that project, and its MIT notice is kept in [LICENSE](LICENSE) — while adding Sway, Hyprland, generic Wayland, X11 and portal adapters, Python provisioning, DSH bundle packaging and Linux capability detection.

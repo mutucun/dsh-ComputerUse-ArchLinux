@@ -1,3 +1,19 @@
+# v0.7.1
+
+仓库已迁移到 `mutucun/dsh-Linux-Computer-Use`。包名保持 `dsh-computer-use-archlinux`，用于兼容已经安装的 DSH profile。
+
+## 变化
+
+- 更新 `package.json` 的 repository URL、Linux 桌面描述和市场 Release 链接。
+- 功能代码与 v0.7.0 相同。
+
+## 验证
+
+- 50 个 TypeScript 测试、27 个 helper/foreign/portal Python 测试、类型检查与 lint 已通过。
+- 新包仅包含仓库元数据变化，适合直接替换现有 v0.7.0 安装。
+
+---
+
 # v0.7.0
 
 扩展 Linux 桌面支持，兼容现有 DSH 0.2.2-rc.5 至 0.3.0-rc.4 版本线。

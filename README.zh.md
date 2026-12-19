@@ -1,4 +1,4 @@
-# Arch Linux 上的 DSH Computer Use
+# Linux 上的 DSH Computer Use
 
 [English](README.md) · 简体中文
 
@@ -19,7 +19,7 @@ X11 需要 `xdotool`、ImageMagick 的 `import` 和 `xrandr`。GNOME、KDE 及�
 从安装包所在目录执行安装。本地交付的安装包位于 `release/`；从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。
 
 ```sh
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
+dsh plugin --profile web add "$PWD/release/dsh-computer-use-archlinux-0.7.0.tgz"
 ```
 
 从当前桌面会话重启 DSH。`pythonCommand` 默认为 `auto`，原生 Wayland 后端无需填写 Python 路径，X11 与门户后端使用系统 `python3`。首次保持 `readOnly: true`，确认可用后再开启输入。
@@ -55,8 +55,10 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.2.0.tgz"
 
 关闭输入可改回 `readOnly: true`。卸载组合包可执行 `dsh plugin --profile web remove dsh-computer-use-archlinux`。
 
-## 路线图与署名
+## 支持范围与署名
 
-各后端分别验证截图、窗口定位和输入。原生 Wayland、X11 和门户使用不同的窗口与输入接口，能力报告会明确列出降级项。发行及市场收录流程见[发布清单](docs/releasing.md)。
+原生适配器覆盖 niri、Sway 和 Hyprland。通用 Wayland 适配器覆盖暴露 foreign-toplevel 和 wlroots 截图/输入协议的合成器。X11 在有 EWMH/RandR 时提供完整窗口列表和多桌面动作，没有窗口管理器时保留较小的可见窗口回退。桌面门户适配器覆盖提供 ScreenCast/RemoteDesktop 的桌面环境。
 
-上游 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) **只支持 niri**。本项目参考并复用了它的 niri 实现——窗口与坐标模型、命令执行、工具定义和 Python Wayland helper 都源自该项目，原 [MIT 许可与署名](LICENSE) 一并保留——但范围不同：在其 niri 后端之上抽出窗口层接缝，新增 Sway 与 Hyprland 后端、Python 环境自动准备、DSH 组合包封装与安装包，并改为通过 IPC socket 发送 niri 26.04 的窗口动作。X11 后端在规划中，届时会是与 Wayland 并列的独立实现。因此这不是等价移植，而是以上游 niri 实现为起点的多合成器扩展。
+各后端分别验证截图、窗口定位和输入。GNOME/KDE 的真实系统授权对话框仍需要在对应会话手动确认，能力报告会明确列出降级项。发行及市场收录流程见[发布清单](docs/releasing.md)。
+
+上游 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) **只支持 niri**。本项目参考并复用了它的 niri 实现——窗口与坐标模型、命令执行、工具定义和 Python Wayland helper 都源自该项目，原 [MIT 许可与署名](LICENSE) 一并保留——并在其上扩展了 Sway、Hyprland、通用 Wayland、X11 和桌面门户适配器，以及 Python 环境自动准备、DSH 组合包封装和 Linux 能力探测。

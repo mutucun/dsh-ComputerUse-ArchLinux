@@ -2,6 +2,11 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.7.1
+
+- 仓库重命名为 `mutucun/dsh-Linux-Computer-Use`，包名保持 `dsh-computer-use-archlinux` 以兼容现有 profile。
+- 更新 package repository 元数据和市场 Release 链接，功能代码不变。
+
 ## 0.7.0
 
 - 扩展到通用 Linux 桌面路径：X11 EWMH/RandR 多屏、通用 Wayland foreign-toplevel、xdg-desktop-portal ScreenCast/RemoteDesktop。
