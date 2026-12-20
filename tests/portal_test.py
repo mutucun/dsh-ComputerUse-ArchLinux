@@ -36,7 +36,9 @@ portal.serve(synthetic)
 
 
 def interface(name):
-    xml = Path('/usr/share/dbus-1/interfaces', name + '.xml').read_text()
+    fixture = Path(__file__).with_name('portal_interfaces') / (name + '.xml')
+    system = Path('/usr/share/dbus-1/interfaces', name + '.xml')
+    xml = (system if system.exists() else fixture).read_text()
     return Gio.DBusNodeInfo.new_for_xml(xml).lookup_interface(name)
 
 
