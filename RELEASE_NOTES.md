@@ -1,3 +1,19 @@
+# v0.7.2
+
+修正不同 Linux 发行版的 xdg-desktop-portal RemoteDesktop 接口签名差异。
+
+## 修复
+
+- `NotifyPointerButton` 改用两个 `uint32` 参数，兼容 Ubuntu 及其他当前 Portal 接口实现。
+- Portal 测试优先使用仓库内 introspection 夹具，避免系统 XML 版本差异导致 CI 假失败。
+
+## 验证
+
+- 50 个 TypeScript 测试、27 个 helper/foreign/portal Python 测试、类型检查与 lint 通过。
+- v0.7.1 的功能代码不变，只有 Portal 输入协议兼容性修复和测试夹具修正。
+
+---
+
 # v0.7.1
 
 仓库已迁移到 `mutucun/dsh-Linux-Computer-Use`。包名保持 `dsh-computer-use-archlinux`，用于兼容已经安装的 DSH profile。

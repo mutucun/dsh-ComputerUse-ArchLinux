@@ -38,7 +38,9 @@ portal.serve(synthetic)
 def interface(name):
     fixture = Path(__file__).with_name('portal_interfaces') / (name + '.xml')
     system = Path('/usr/share/dbus-1/interfaces', name + '.xml')
-    xml = (system if system.exists() else fixture).read_text()
+    # Keep CI deterministic across distro portal releases. The repository fixture
+    # describes the signatures exercised here and takes precedence over host XML.
+    xml = (fixture if fixture.exists() else system).read_text()
     return Gio.DBusNodeInfo.new_for_xml(xml).lookup_interface(name)
 
 

@@ -286,11 +286,11 @@ class Portal:
         self.check_disconnect()
         self.check()
         try:
-            self.call(RD, method, V('(oa{sv}iu)', (self.session, {}, code, 1)))
+            self.call(RD, method, V('(oa{sv}uu)', (self.session, {}, code, 1)))
             yield
         finally:
             # A cancelled call may already have reached the compositor.
-            self.call(RD, method, V('(oa{sv}iu)', (self.session, {}, code, 0)))
+            self.call(RD, method, V('(oa{sv}uu)', (self.session, {}, code, 0)))
 
     def send_pointer(self, request):
         if not self.pointer:

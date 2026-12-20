@@ -2,6 +2,11 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.7.2
+
+- 修正 xdg-desktop-portal RemoteDesktop 的 `NotifyPointerButton` 参数签名，兼容 Ubuntu 等使用两个 `uint32` 参数的实现。
+- Portal D-Bus 测试夹具改为优先使用仓库内接口定义，避免不同发行版接口 XML 版本差异影响 CI。
+
 ## 0.7.1
 
 - 仓库重命名为 `mutucun/dsh-Linux-Computer-Use`，包名保持 `dsh-computer-use-archlinux` 以兼容现有 profile。
