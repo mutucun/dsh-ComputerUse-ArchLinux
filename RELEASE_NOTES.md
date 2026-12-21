@@ -1,3 +1,21 @@
+# v0.8.2
+
+官方 CUA 适配器补全元素级无障碍操作。
+
+## 变化
+
+- `getState` 返回带元素 ID 的 AT-SPI 树，支持 `listActions`、`invoke`、`performAction`。
+- 支持 `relative: true` 窗口千分比坐标。
+- 修复 `findApps` 的 `displayName` 字段和 `mouseMove` 的 `HoverResult` 返回结构。
+- 官方 modifier 名称正确映射到 Linux 输入。
+
+## 验证
+
+- 55 个 TypeScript 测试、27 个 Python 测试、类型检查与 lint 通过。
+- 新增官方 CuaApi facade 端到端测试和元素操作测试。
+
+---
+
 # v0.8.1
 
 文档与发布流程更新，功能代码与 v0.8.0 相同。

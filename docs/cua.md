@@ -35,4 +35,4 @@ v0.8 的包目标是 DSH `0.3.0-rc.4` 版本线。v0.7.x 保留给只需要旧�
 
 ## 当前限制
 
-官方 CUA Linux adapter 的第一版先覆盖应用发现、窗口发现、截图、窗口激活、文本、按键、指针、滚动和拖拽的统一通路。细粒度 `performAction`、`invoke`、`setValue` 和 `selectText` 仍然优先通过旧版 AT-SPI 工具使用，待 Linux CUA 元素 ID 和官方树格式进一步对齐后再接入对象方法。
+官方 CUA Linux adapter 已覆盖应用发现、窗口发现、截图、窗口激活、文本、按键、指针、滚动、拖拽，以及 AT-SPI 树上的 `listActions`、`invoke` 和 `performAction`。`getState` 返回的树文本带元素 ID（`e1`、`e2`…），元素操作会重新校验节点身份。`setValue`、`selectText`、`sendKeyEvent` 和 `toggleMouse` 仍返回未实现错误，相关场景继续使用旧版 `niri_*` 工具。

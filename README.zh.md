@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-computer-use-archlinux
 或下载 Release 附件后，在安装包所在目录执行：
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.1/dsh-computer-use-archlinux-0.8.1.tgz
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.1.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.2/dsh-computer-use-archlinux-0.8.2.tgz
+dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.2.tgz"
 ```
 
 也可以在 [dsh-market](https://github.com/dsh-market/dsh-market) 中打开 **Plugins → Discover**，搜索 `dsh-Linux-Computer-Use` 安装。从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。

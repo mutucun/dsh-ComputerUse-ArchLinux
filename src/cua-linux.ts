@@ -1,4 +1,5 @@
 /** Official DSH CUA provider backed by the existing Linux Desktop module. */
+import { createHash, randomUUID } from 'node:crypto'
 import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
@@ -10,6 +11,29 @@ import type { Config } from './config.ts'
 
 type LinuxCuaOptions = { backend: DesktopBackend; config: Config }
 type Request = { id: string; method: string; params: Record<string, any> }
+type TreeNode = { path: number[]; name: string; role: string; actions: string[] }
+type Snapshot = { appHandle: string; windowId: string; backendSnapshotId: string; nodes: TreeNode[]; byElement: Map<string, number> }
+
+type SupportedModifier = 'ctrl' | 'alt' | 'shift' | 'logo' | 'altgr'
+const MODIFIERS: Record<string, SupportedModifier> = {
+  ctrl: 'ctrl', control: 'ctrl', alt: 'alt', option: 'alt', shift: 'shift', win: 'logo', command: 'logo',
+}
+function modifiers(names: string[] | undefined): SupportedModifier[] {
+  if (!names?.length) return []
+  return names.map(name => {
+    const mapped = MODIFIERS[name]
+    if (!mapped) throw new Error(`Unsupported modifier: ${name}`)
+    return mapped
+  })
+}
+
+/** Official CUA coordinates can be absolute screenshot pixels or thousandths of the window size. */
+function point(p: Record<string, any>, image: { width: number; height: number }) {
+  const x = p.relative ? Math.round(Number(p.x) * image.width / 1000) : Number(p.x)
+  const y = p.relative ? Math.round(Number(p.y) * image.height / 1000) : Number(p.y)
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Coordinates are not finite')
+  return { x, y }
+}
 
 const appHandle = (appId: string) => `linux-app:${Buffer.from(appId).toString('base64url')}`
 const appIdOf = (handle: string) => handle.startsWith('linux-app:') ? Buffer.from(handle.slice(10), 'base64url').toString() : handle
@@ -49,18 +73,30 @@ function apps(state: any) {
     bundleId: id, isRunning: true, pid: windows[0]?.pid ?? undefined }))
 }
 
-async function operation(request: Request, options: LinuxCuaOptions, owner: object): Promise<JsonValue> {
+function snapshotNode(snapshots: Map<string, Snapshot>, p: Record<string, any>): TreeNode {
+  const snapshot = snapshots.get(p.snapshotId)
+  if (!snapshot) throw new Error('Unknown or stale CUA snapshotId; read the accessibility tree again')
+  if (p.windowId !== undefined && p.windowId !== snapshot.windowId) throw new Error('Snapshot belongs to another window')
+  const index = snapshot.byElement.get(p.elementId)
+  if (index === undefined) throw new Error('Unknown elementId from this snapshot')
+  return snapshot.nodes[index]!
+}
+
+async function operation(request: Request, options: LinuxCuaOptions, owner: object, snapshots: Map<string, Snapshot>): Promise<JsonValue> {
   const { backend } = options
   const state = await backend.state(new AbortController().signal)
   const p = request.params
   const appWindows = (handle: string) => state.windows.filter((w: any) => (w.app_id ?? (w.pid === null ? 'unknown' : `pid:${w.pid}`)) === appIdOf(handle))
   if (request.method === 'getCapabilities') return capabilities(options.config) as any
   if (request.method === 'listApps') return apps(state) as any
-  if (request.method === 'findApps') return (apps(state) as any[]).filter(app => p.query == null || app.name.toLowerCase().includes(String(p.query).toLowerCase()) || app.identity.toLowerCase().includes(String(p.query).toLowerCase())) as any
+  if (request.method === 'findApps') return (apps(state) as any[])
+    .filter(app => p.query == null || app.name.toLowerCase().includes(String(p.query).toLowerCase()) || app.identity.toLowerCase().includes(String(p.query).toLowerCase()))
+    .map(app => ({ id: app.id, identity: app.identity, displayName: app.name, isRunning: app.isRunning, ...(app.pid === undefined ? {} : { pid: app.pid }) })) as any
   if (request.method === 'getApp') {
     const all = apps(state) as any[]; const selected = all.find(app => app.id === p.selector || app.identity === p.selector || app.name === p.selector)
     if (!selected) throw new Error('Application not found')
-    return { appHandle: selected.id, name: selected.name, bundleId: selected.bundleId, running: true } as any
+    return { appHandle: selected.id, name: selected.name, bundleId: selected.bundleId, running: true,
+      authorization: { id: createHash('sha256').update(selected.identity).digest('hex'), name: selected.name } } as any
   }
   if (request.method === 'listWindows') return appWindows(p.appHandle).map((w: any) => ({ windowId: windowId(w.id), appName: w.app_id ?? 'Linux application', title: w.title ?? '', bounds: bounds(state, w), isOnScreen: w.visible !== false, onCurrentSpace: w.visible !== false })) as any
   if (request.method === 'activate' || request.method === 'show') {
@@ -75,13 +111,33 @@ async function operation(request: Request, options: LinuxCuaOptions, owner: obje
       windowId: p.windowId, bounds: bounds(state, raw.frame.window), coordinateSpace: 'window-pixels' } as any
   }
   if (request.method === 'getState') {
-    if (!p.windowId) return { appHandle: p.appHandle, windowId: null, snapshotId: `state:${Date.now()}`, tree: '', windows: appWindows(p.appHandle).map((w: any) => ({ windowId: windowId(w.id), appName: w.app_id ?? 'Linux application', title: w.title ?? '', bounds: bounds(state, w), isOnScreen: w.visible !== false, onCurrentSpace: w.visible !== false })), truncated: false } as any
-    const id = numericWindow(p.windowId); const tree = await backend.tree(id, owner, new AbortController().signal)
-    return { appHandle: p.appHandle, windowId: p.windowId, snapshotId: `linux-tree:${Date.now()}`, tree: JSON.stringify(tree), windows: [], truncated: Boolean((tree as any).truncated) } as any
+    const windowList = appWindows(p.appHandle).map((w: any) => ({ windowId: windowId(w.id), appName: w.app_id ?? 'Linux application', title: w.title ?? '', bounds: bounds(state, w), isOnScreen: w.visible !== false, onCurrentSpace: w.visible !== false }))
+    if (!p.windowId) return { appHandle: p.appHandle, windowId: null, snapshotId: `linux-snapshot:${randomUUID()}`, tree: windowList.map(w => `${w.windowId} ${w.title}`).join('\n'), windows: windowList, truncated: false } as any
+    const id = numericWindow(p.windowId); const tree = await backend.tree(id, owner, new AbortController().signal) as any
+    const nodes = (tree.nodes ?? []) as TreeNode[]
+    const snapshotId = `linux-snapshot:${randomUUID()}`
+    const byElement = new Map<string, number>()
+    const lines = nodes.map((node, index) => {
+      const element = `e${index + 1}`; byElement.set(element, index)
+      const actions = node.actions?.length ? ` actions=[${node.actions.join(', ')}]` : ''
+      return `${'  '.repeat(Math.min(node.path?.length ?? 0, 20))}${element} ${node.role ?? 'element'} ${JSON.stringify(node.name ?? '')}${actions}`
+    })
+    for (const [key, value] of snapshots) if (value.appHandle === p.appHandle) snapshots.delete(key)
+    snapshots.set(snapshotId, { appHandle: p.appHandle, windowId: p.windowId, backendSnapshotId: tree.snapshotId, nodes, byElement })
+    return { appHandle: p.appHandle, windowId: p.windowId, snapshotId, tree: lines.join('\n'), windows: [], truncated: Boolean(tree.truncated) } as any
   }
   if (request.method === 'getActionSchema') return { type: 'object', properties: { argument: {} }, required: [], additionalProperties: false } as any
-  if (request.method === 'listActions') return [] as any
-  if (request.method === 'invoke' || request.method === 'performAction') throw new Error('Linux CUA element actions require the niri_* accessibility snapshot in this release')
+  if (request.method === 'listActions') return snapshotNode(snapshots, p).actions as any
+  if (request.method === 'invoke' || request.method === 'performAction') {
+    const node = snapshotNode(snapshots, p)
+    const action = request.method === 'invoke' ? node.actions[0] : p.action as string
+    if (request.method === 'invoke' && !action) return { dispatched: false } as any
+    if (!action || !node.actions.includes(action)) throw new Error('The node does not advertise that action')
+    const snapshot = snapshots.get(p.snapshotId)!
+    await backend.activate(snapshot.backendSnapshotId as any, node.path, action, owner, new AbortController().signal)
+    snapshots.delete(p.snapshotId)
+    return { dispatched: true } as any
+  }
   if (request.method === 'typeText' || request.method === 'paste') {
     const windows = appWindows(p.appHandle); const target = p.windowId ? windows.find((w: any) => windowId(w.id) === p.windowId) : windows[0]
     if (!target) throw new Error('Window not found')
@@ -93,36 +149,45 @@ async function operation(request: Request, options: LinuxCuaOptions, owner: obje
     const windows = appWindows(p.appHandle); const target = p.windowId ? windows.find((w: any) => windowId(w.id) === p.windowId) : windows[0]
     if (!target) throw new Error('Window not found')
     const cap = await backend.capture(target.id, owner, new AbortController().signal, 'window')
-    await backend.input(cap.data.snapshotId, { kind: 'key', key: p.key, modifiers: p.modifiers ?? [] }, owner, new AbortController().signal)
+    await backend.input(cap.data.snapshotId, { kind: 'key', key: p.key, modifiers: modifiers(p.modifiers) }, owner, new AbortController().signal)
     return { dispatched: true } as any
   }
   if (request.method === 'click' || request.method === 'mouseMove' || request.method === 'scroll' || request.method === 'drag') {
     const target = appWindows(p.appHandle).find((w: any) => windowId(w.id) === p.windowId)
     if (!target) throw new Error('Window not found')
     const cap = await backend.capture(target.id, owner, new AbortController().signal, 'window')
-    const action = request.method === 'click' ? { kind: 'click', x: p.x, y: p.y, button: p.mouseButton ?? 'left', axis: 'vertical' }
-      : request.method === 'mouseMove' ? { kind: 'move', x: p.x, y: p.y, button: 'left', axis: 'vertical' }
-      : request.method === 'scroll' ? { kind: 'scroll', x: p.x, y: p.y, amount: p.deltaLinesY * 100, button: 'left', axis: 'vertical' }
-      : { kind: 'drag', x: p.fromX, y: p.fromY, toX: p.toX, toY: p.toY, button: p.mouseButton ?? 'left', axis: 'vertical' }
+    const image = { width: cap.data.width, height: cap.data.height }
+    const action = request.method === 'click' ? { kind: 'click', ...point(p, image), button: p.mouseButton ?? 'left', axis: 'vertical' }
+      : request.method === 'mouseMove' ? { kind: 'move', ...point(p, image), button: 'left', axis: 'vertical' }
+      : request.method === 'scroll' ? { kind: 'scroll', ...point(p, image), amount: Math.round((p.deltaLinesY || p.deltaLinesX || 0) * 100), button: 'left', axis: p.deltaLinesX ? 'horizontal' : 'vertical' }
+      : { kind: 'drag', ...point({ ...p, x: p.fromX, y: p.fromY }, image), toX: point({ x: p.toX, y: p.toY, relative: p.relative }, image).x, toY: point({ x: p.toX, y: p.toY, relative: p.relative }, image).y, button: p.mouseButton ?? 'left', axis: 'vertical' }
     await backend.input(cap.data.snapshotId, action as any, owner, new AbortController().signal)
-    return { dispatched: true } as any
+    return request.method === 'mouseMove'
+      ? { dispatched: true, hoverRoute: 'system-pointer', systemPointerMoved: true } as any
+      : { dispatched: true } as any
   }
   throw new Error(`Linux CUA method ${request.method} is not implemented`)
 }
 
 export function createLinuxCuaChannel(options: LinuxCuaOptions): NativeChannel {
   const input = new PassThrough(); const output = new PassThrough(); const owner = {}
+  const snapshots = new Map<string, Snapshot>()
   let buffer = ''; let closed = false
   input.on('data', async (chunk: Buffer) => {
     buffer += chunk.toString(); let line
     while ((line = buffer.indexOf('\n')) >= 0) {
       const raw = buffer.slice(0, line); buffer = buffer.slice(line + 1)
       if (!raw) continue
-      try { const request = JSON.parse(raw) as Request; output.write(JSON.stringify({ id: request.id, result: await operation(request, options, owner) }) + '\n') }
+      try {
+        const request = JSON.parse(raw) as Request & { type?: string }
+        // NativeClient control frames (cancel/dispatch) carry no method.
+        if (request.type === 'cancel' || request.type === 'dispatch') continue
+        output.write(JSON.stringify({ id: request.id, result: await operation(request, options, owner, snapshots) }) + '\n')
+      }
       catch (error) { const request = (() => { try { return JSON.parse(raw) as Request } catch { return { id: 'invalid' } } })(); output.write(JSON.stringify({ id: request.id, error: { code: 'LINUX_CUA', message: String(error) } }) + '\n') }
     }
   })
-  return { stdin: input, stdout: output, done: new Promise<void>(resolve => input.on('end', () => { closed = true; output.end(); resolve() })), close: () => { if (!closed) input.end() }, waitForClose: async () => {} }
+  return { stdin: input, stdout: output, done: new Promise<void>(resolve => input.on('end', () => { closed = true; snapshots.clear(); output.end(); resolve() })), close: () => { if (!closed) input.end() }, waitForClose: async () => {} }
 }
 
 export async function installLinuxCua(ctx: Context, options: LinuxCuaOptions) {

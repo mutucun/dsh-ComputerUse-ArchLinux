@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { ActionNamesResult, ActionResult, CapabilitiesResult, NativeAppsResult, NativeScreenshotResult, StateResult, WindowsResult } from '@deepseek-ai/dsh-cua/protocol'
+import { createCuaApi } from '@deepseek-ai/dsh-cua/api'
 import { createLinuxCuaChannel } from '../src/cua-linux.ts'
 
 function fakeBackend() {
@@ -7,15 +9,20 @@ function fakeBackend() {
     layout: { tile_pos_in_workspace_view: [10, 20], window_offset_in_tile: [0, 0], window_size: [640, 480] } }
   const state = { windows: [window], workspaces: [{ id: 1, idx: 1, name: '1', output: 'DP-1', is_active: true }],
     outputs: { 'DP-1': { logical: { x: 0, y: 0, width: 1280, height: 720, scale: 1, transform: 'Normal' as const } } } }
-  return {
+  const calls: unknown[] = []
+  const backend = {
     state: async () => state,
     nativeCapture: async () => ({ data: Buffer.from('png'), frame: { window, output: 'DP-1', outputX: 0, outputY: 0, width: 640, height: 480 } }),
-    capture: async () => ({ data: { snapshotId: 'snapshot' } }),
-    input: async () => ({ dispatched: true }),
-    windowAction: async () => undefined,
-    tree: async () => ({ nodes: [], truncated: false }),
-    activate: async () => ({ dispatched: true }),
+    capture: async () => ({ data: { snapshotId: 'snap-1', width: 800, height: 600 }, image: { width: 800, height: 600 } }),
+    input: async (...args: unknown[]) => { calls.push(['input', ...args]); return { dispatched: true } },
+    windowAction: async (...args: unknown[]) => { calls.push(['windowAction', ...args]) },
+    tree: async () => ({ snapshotId: 'backend-tree-1', nodes: [
+      { path: [], name: 'Editor', role: 'frame', actions: [] },
+      { path: [0], name: 'Increment', role: 'push button', actions: ['click'] },
+    ], truncated: false }),
+    activate: async (...args: unknown[]) => { calls.push(['activate', ...args]); return { dispatched: true } },
   } as any
+  return { backend, calls }
 }
 
 async function reply(channel: ReturnType<typeof createLinuxCuaChannel>, request: object) {
@@ -36,24 +43,88 @@ async function reply(channel: ReturnType<typeof createLinuxCuaChannel>, request:
 }
 
 it('maps Linux discovery and screenshot operations to the official CUA wire protocol', async () => {
-  const channel = createLinuxCuaChannel({ backend: fakeBackend(), config: { accessibility: true } as any })
+  const { backend } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
   const capabilities = await reply(channel, { method: 'getCapabilities', params: {} })
-  expect(capabilities.result.platform).toBe('linux')
+  expect(CapabilitiesResult.parse(capabilities.result).platform).toBe('linux')
   const apps = await reply(channel, { method: 'listApps', params: {} })
-  expect(apps.result[0]).toMatchObject({ id: 'linux-app:b3JnLnRlc3QuRWRpdG9y', isRunning: true })
+  expect(NativeAppsResult.parse(apps.result)[0]).toMatchObject({ id: 'linux-app:b3JnLnRlc3QuRWRpdG9y', isRunning: true })
   const app = await reply(channel, { method: 'getApp', params: { selector: 'linux-app:b3JnLnRlc3QuRWRpdG9y' } })
+  expect(app.result.authorization.id).toMatch(/^[a-f0-9]{64}$/)
+  expect(app.result.authorization.name).toBe('Editor')
   const windows = await reply(channel, { method: 'listWindows', params: { appHandle: app.result.appHandle } })
-  expect(windows.result[0]).toMatchObject({ windowId: 'linux-window:7', title: 'Editor', isOnScreen: true })
+  expect(WindowsResult.parse(windows.result)[0]).toMatchObject({ windowId: 'linux-window:7', title: 'Editor', isOnScreen: true })
   const screenshot = await reply(channel, { method: 'screenshot', params: { appHandle: app.result.appHandle, windowId: 'linux-window:7' } })
-  expect(screenshot.result).toMatchObject({ mimeType: 'image/png', windowId: 'linux-window:7', pixelWidth: 640, pixelHeight: 480 })
-  expect(Buffer.from(screenshot.result.data, 'base64').toString()).toBe('png')
+  const shot = NativeScreenshotResult.parse(screenshot.result)
+  expect(shot).toMatchObject({ mimeType: 'image/png', windowId: 'linux-window:7', pixelWidth: 640, pixelHeight: 480 })
+  expect(Buffer.from(shot.data, 'base64').toString()).toBe('png')
+  channel.close()
+})
+
+it('exposes accessibility element ids and maps invoke/performAction to the backend', async () => {
+  const { backend, calls } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
+  const app = await reply(channel, { method: 'getApp', params: { selector: 'linux-app:b3JnLnRlc3QuRWRpdG9y' } })
+  const state = await reply(channel, { method: 'getState', params: { appHandle: app.result.appHandle, windowId: 'linux-window:7' } })
+  const parsed = StateResult.parse(state.result)
+  expect(parsed.tree).toContain('e2')
+  expect(parsed.tree).toContain('Increment')
+  const actions = await reply(channel, { method: 'listActions', params: { appHandle: app.result.appHandle, windowId: 'linux-window:7', snapshotId: parsed.snapshotId, elementId: 'e2' } })
+  expect(ActionNamesResult.parse(actions.result)).toEqual(['click'])
+  const invoked = await reply(channel, { method: 'invoke', params: { appHandle: app.result.appHandle, windowId: 'linux-window:7', snapshotId: parsed.snapshotId, elementId: 'e2' } })
+  expect(ActionResult.parse(invoked.result).dispatched).toBe(true)
+  expect(calls.some(call => Array.isArray(call) && call[0] === 'activate')).toBe(true)
+  const state2 = await reply(channel, { method: 'getState', params: { appHandle: app.result.appHandle, windowId: 'linux-window:7' } })
+  const parsed2 = StateResult.parse(state2.result)
+  const bad = await reply(channel, { method: 'performAction', params: { appHandle: app.result.appHandle, windowId: 'linux-window:7', snapshotId: parsed2.snapshotId, elementId: 'e2', action: 'nope' } })
+  expect(bad.error.message).toContain('does not advertise')
+  channel.close()
+})
+
+it('converts relative coordinates and official modifier names for Linux input', async () => {
+  const { backend, calls } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
+  const app = await reply(channel, { method: 'getApp', params: { selector: 'linux-app:b3JnLnRlc3QuRWRpdG9y' } })
+  const appHandle = app.result.appHandle
+  await reply(channel, { method: 'click', params: { appHandle, windowId: 'linux-window:7', x: 500, y: 500, relative: true, mouseButton: 'left' } })
+  const inputCall = calls.find(call => Array.isArray(call) && call[0] === 'input') as any
+  expect(inputCall[2]).toMatchObject({ kind: 'click', x: 400, y: 300 })
+  await reply(channel, { method: 'pressKey', params: { appHandle, windowId: 'linux-window:7', key: 'Return', modifiers: ['control', 'shift'] } })
+  const keyCall = calls.filter(call => Array.isArray(call) && call[0] === 'input').at(-1) as any
+  expect(keyCall[2]).toEqual({ kind: 'key', key: 'Return', modifiers: ['ctrl', 'shift'] })
   channel.close()
 })
 
 it('returns structured errors instead of dropping an official CUA request', async () => {
-  const channel = createLinuxCuaChannel({ backend: fakeBackend(), config: {} as any })
+  const { backend } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: {} as any })
   const result = await reply(channel, { method: 'getApp', params: { selector: 'missing' } })
   expect(result.error.code).toBe('LINUX_CUA')
   expect(result.error.message).toContain('Application not found')
+  channel.close()
+})
+
+it('drives the official CuaApi facade through the Linux channel', async () => {
+  const { backend } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
+  const dispatch = async (operation: { method: string; params: Record<string, unknown> }) => {
+    const answer = await reply(channel, { method: operation.method, params: operation.params })
+    if (answer.error) throw new Error(answer.error.message)
+    return answer.result
+  }
+  const api = createCuaApi(dispatch as any)
+  const capabilities = await api.getCapabilities()
+  expect(capabilities.platform).toBe('linux')
+  const apps = await api.listApps()
+  expect(apps[0]).toMatchObject({ displayName: 'Editor', isRunning: true })
+  const app = await api.getApp(apps[0]!.id)
+  const windows = await app.getWindows()
+  expect(windows[0]).toMatchObject({ windowId: 'linux-window:7', title: 'Editor' })
+  const window = await app.getWindow(windows[0]!.windowId)
+  const tree = await window.getAccessibilityTree()
+  expect(tree).toContain('Increment')
+  expect(await window.listActions('e2' as never)).toEqual(['click'])
+  const result = await window.invoke('e2' as never)
+  expect(result.dispatched).toBe(true)
   channel.close()
 })
