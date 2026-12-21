@@ -48,7 +48,13 @@ X11 needs `xdotool`, ImageMagick `import` and `xrandr`. GNOME, KDE and Wayland d
 
 ### 2. Install the plugin
 
-Download the release tarball and install it from the directory that contains it:
+Install from npm:
+
+```sh
+dsh plugin --profile web add dsh-computer-use-archlinux
+```
+
+Or download the release tarball and install it from the directory that contains it:
 
 ```sh
 curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.0/dsh-computer-use-archlinux-0.8.0.tgz

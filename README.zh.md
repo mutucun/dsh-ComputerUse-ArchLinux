@@ -48,7 +48,13 @@ X11 需要 `xdotool`、ImageMagick 的 `import` 和 `xrandr`。GNOME、KDE 及�
 
 ### 2. 安装插件
 
-下载 Release 附件后，在安装包所在目录执行：
+从 npm 安装：
+
+```sh
+dsh plugin --profile web add dsh-computer-use-archlinux
+```
+
+或下载 Release 附件后，在安装包所在目录执行：
 
 ```sh
 curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.0/dsh-computer-use-archlinux-0.8.0.tgz
