@@ -2,6 +2,12 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.8.1
+
+- 文档补充 npm 安装方式：`dsh plugin --profile web add dsh-computer-use-archlinux`。
+- 新增 GitHub Actions Trusted Publishing 工作流（`.github/workflows/publish.yml`），推送 `v*` 标签时通过 OIDC 自动测试并发布到 npm。
+- 功能代码与 v0.8.0 相同。
+
 ## 0.8.0
 
 - 接入 DSH 官方 `@deepseek-ai/dsh-cua` provider，提供 Linux App/Window 对象和 `cua` 工具，同时保留 `niri_*` 兼容工具。

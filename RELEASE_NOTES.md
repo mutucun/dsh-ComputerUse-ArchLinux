@@ -1,3 +1,19 @@
+# v0.8.1
+
+文档与发布流程更新，功能代码与 v0.8.0 相同。
+
+## 变化
+
+- 文档补充 npm 安装方式：`dsh plugin --profile web add dsh-computer-use-archlinux`。
+- 新增 `.github/workflows/publish.yml`：推送 `v*` 标签时通过 npm Trusted Publishing (OIDC) 自动测试并发布，无需长期 token。
+- 更新 README 与市场条目中的 Release 附件链接到 v0.8.1。
+
+## 验证
+
+- 沿用 v0.8.0：52 个 TypeScript 测试、27 个 Python 测试、类型检查与 lint 通过。
+
+---
+
 # v0.8.0
 
 接入 DSH 官方 `@deepseek-ai/dsh-cua` provider。

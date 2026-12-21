@@ -1,6 +1,6 @@
 {
   "name": "dsh-computer-use-archlinux",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Computer Use for DeepSeek Harness on Linux desktops.",
   "type": "module",
   "license": "MIT",

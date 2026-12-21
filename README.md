@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-computer-use-archlinux
 Or download the release tarball and install it from the directory that contains it:
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.0/dsh-computer-use-archlinux-0.8.0.tgz
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.0.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.1/dsh-computer-use-archlinux-0.8.1.tgz
+dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.1.tgz"
 ```
 
 You can also install it from [dsh-market](https://github.com/dsh-market/dsh-market): open **Plugins → Discover** and search for `dsh-Linux-Computer-Use`. To build the tarball from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.
