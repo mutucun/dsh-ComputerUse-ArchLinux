@@ -55,5 +55,20 @@ export function createTools(backend: DesktopBackend): ToolDefinition[] {
     tool('niri_input', 'Send one text, XKB key/chord, move, click, drag or scroll using a fresh focused-window snapshotId from niri_capture. Coordinates refer to the stored image. Tokens are consumed even on partial failure; never blindly retry input.', z.object({ snapshotId: SnapshotId, action: Input }), (args, exec, signal) => backend.input(args.snapshotId, args.action, exec.agent, signal)),
     tool('niri_accessibility', 'Read a bounded AT-SPI tree for one PID/title-matched window. Use an id from accessibilityTargets when present, otherwise windows. Prefer advertised semantic actions to guessed clicks.', z.object({ windowId: Id }), (args, exec, signal) => backend.tree(args.windowId, exec.agent, signal)),
     tool('niri_activate', 'Invoke an action advertised by niri_accessibility after rechecking the window and node identity. It acknowledges dispatch, not task completion; observe the application afterwards.', z.object({ snapshotId: SnapshotId, path: z.array(Id).max(32), action: z.string().min(1).max(128) }), (args, exec, signal) => backend.activate(args.snapshotId, args.path, args.action, exec.agent, signal)),
+    tool('computer_session_start', 'Start a latest-frame Linux desktop session. The session keeps only the newest frame and binds it to this Agent.',
+      z.object({ windowId: Id, area: z.enum(['window', 'output']).default('output') }),
+      (args, exec, signal) => backend.live.start(args.windowId, args.area, exec.agent, signal), true),
+    tool('computer_session_frame', 'Return the newest screenshot from a live Linux desktop session.',
+      z.object({ sessionId: z.string().uuid() }),
+      (args, exec, signal) => backend.live.frame(args.sessionId, exec.agent, signal), true),
+    tool('computer_session_action', 'Run a bounded ordered action batch against the newest live frame, then return the next frame.',
+      z.object({ sessionId: z.string().uuid(), frameId: z.string().uuid(), actions: z.array(Input).min(1).max(16) }),
+      async (args, exec, signal) => {
+        const result = await backend.live.action(args.sessionId, args.frameId, args.actions, exec.agent, signal)
+        return { data: { ...result.frame.data, results: result.results }, image: result.frame.image }
+      }, true),
+    tool('computer_session_stop', 'Stop a live Linux desktop session and release its refresh timer and current frame.',
+      z.object({ sessionId: z.string().uuid() }),
+      (args, exec, _signal) => backend.live.stop(args.sessionId, exec.agent), false),
   ]
 }

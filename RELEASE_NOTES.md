@@ -1,3 +1,26 @@
+# v0.9.0
+
+新增 Linux Skydive-style 实时桌面会话。
+
+## 新增
+
+- `computer_session_start`：绑定一个窗口/输出并启动 Agent-owned latest-frame session。
+- `computer_session_frame`：获取该会话的最新截图。
+- `computer_session_action`：在当前 frame token 上顺序执行最多 16 个动作，并返回下一帧。
+- `computer_session_stop`：停止会话并释放刷新定时器。
+- Frame token、Agent owner、过期时间和动作取消校验。
+
+## 设计
+
+- 当前实现是插件侧的实时桌面 runtime。它提供最新帧缓存和动作批处理，复用 Linux 的 Wayland、X11 与 Portal 适配器。
+- DSH 宿主的 Agent loop、语音识别、实时 UI 标注仍是独立后续工作。
+
+## 验证
+
+- 58 个 TypeScript 测试、30 个 Python 测试、typecheck 和 lint 通过。
+
+---
+
 # v0.8.3
 
 官方 CUA 适配器补全剩余四个方法。

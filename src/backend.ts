@@ -9,6 +9,7 @@ import { frameFor, mapPoint, type DesktopState, type Frame } from './state.ts'
 import { allowedWindows, type WindowRequest } from './windows.ts'
 import type { Desktop } from './desktop.ts'
 import { targetId } from './windows/generic.ts'
+import { LiveSessionManager } from './live-session.ts'
 
 /** Opaque, activation-local observation capability. */
 export const SnapshotId = z.string().uuid().brand<'NiriSnapshotId'>()
@@ -34,13 +35,16 @@ type Snapshot = { owner: object | undefined; expires: number } & (
 /** Stateful provider implementation; the plugin owns its queue and all registrations. */
 export class DesktopBackend {
   readonly queue: DesktopQueue
+  readonly live: LiveSessionManager
   private readonly snapshots = new Map<z.infer<typeof SnapshotId>, Snapshot>()
   private capabilities: unknown
   get captureTimeoutMs() { return this.desktop.prepareCapture ? this.config.portalTimeoutMs : this.config.commandTimeoutMs }
   constructor(private readonly commands: Commands, private readonly config: Config, private readonly attachments: AttachmentStore,
     private readonly desktop: Desktop) {
     this.queue = new DesktopQueue(config.maxPendingCalls, config.commandTimeoutMs)
+    this.live = new LiveSessionManager(this)
   }
+  get configForLive() { return this.config }
 
   /** Verify the selected compositor and required protocols without moving input.
    * @param signal - startup cancellation.
@@ -207,7 +211,7 @@ export class DesktopBackend {
   }
 
   /** Stop pending input before the plugin releases the exclusive provider slot. */
-  async dispose(): Promise<void> { await this.queue.dispose(); this.snapshots.clear(); await this.desktop.dispose?.() }
+  async dispose(): Promise<void> { await this.live.dispose(); await this.queue.dispose(); this.snapshots.clear(); await this.desktop.dispose?.() }
 
   private writable(): void { if (this.config.readOnly.get()) throw new Error('Desktop is read-only; enable input in trusted plugin Settings first') }
   private independentAccessibility() { return this.desktop.name === 'generic' || this.desktop.name === 'portal' }

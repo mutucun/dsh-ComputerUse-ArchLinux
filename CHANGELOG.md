@@ -2,6 +2,12 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.9.0
+
+- 新增 Linux Skydive-style runtime：`computer_session_start`、`computer_session_frame`、`computer_session_action`、`computer_session_stop`。
+- 每个会话按 Agent 隔离，只保留最新 frame，动作批次顺序执行，frame token 过期、会话超时和 stop 都会阻止旧坐标继续输入。
+- 复用现有 Wayland、X11、Portal、snapshotId 和输入清理机制。
+
 ## 0.8.3
 
 - 官方 CUA 适配器补全剩余四个方法：`setValue`（EditableText/Value）、`selectText`（Text, prefix/suffix, cursor_before/cursor_after）、`sendKeyEvent` 和 `toggleMouse`（AT-SPI 合成事件）。

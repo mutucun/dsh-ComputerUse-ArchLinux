@@ -41,7 +41,7 @@ async function setup(options: object = {}, hang = false) {
 
 it('registers six ordinary tools on stock Harness, captures durable images and starts read-only', async () => {
   const fixture = await setup(); await fixture.provider.await()
-  expect((await fixture.ctx.systemPrompt.assemble()).tools).toHaveLength(6)
+  expect((await fixture.ctx.systemPrompt.assemble()).tools).toHaveLength(10)
   const capture = await fixture.successful('niri_capture', { windowId: 7 })
   expect(capture.content.some(block => block.type === 'image')).toBe(true)
   expect(JSON.stringify(capture.value)).not.toContain('iVBOR')

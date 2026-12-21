@@ -102,6 +102,10 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.3.tgz"
 
 输入需要显式开启。开启后建议先在临时应用中验证。整屏截图可能包含其他窗口，整屏上的坐标也可以点到它们。截图返回的 `snapshotId` 只允许一次输入，操作后应重新观察当前状态。截图附件由 DSH profile 保留。
 
+## 实时桌面会话
+
+v0.9 新增类似 Skydive 的 Linux runtime：`computer_session_start`、`computer_session_frame`、`computer_session_action` 和 `computer_session_stop`。会话按 Agent 隔离，只保留最新帧，拒绝过期 frame token，动作批次按顺序执行，并在停止或过期时释放刷新定时器。这是 Linux 运行时层，语音输入、专用 streaming Agent loop 和屏幕标注 UI 仍属于后续宿主集成。
+
 ## 官方 DSH CUA
 
 在 DSH `0.3.0-rc.4` 及更高版本上，插件还会注册官方 `cua` provider。它通过 DSH 共享的授权和 Agent 生命周期提供 `cua.listApps()`、`cua.getApp()`、`app.getWindows()`、`window.getScreenshot()`、无障碍树和结构化键鼠输入。Linux 适配器把 `getState` 映射为带元素 ID 的 AT-SPI 树，并支持 `listActions`、`invoke`、`performAction`，以及基于截图坐标的点击、滚动和拖拽。旧版 `niri_*` 工具继续保留，已有提示词无需修改。

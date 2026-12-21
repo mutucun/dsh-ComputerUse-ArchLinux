@@ -102,6 +102,10 @@ Restart the profile in the current desktop session. `pythonCommand` defaults to 
 
 Input is opt-in. When enabling it, start with a disposable application. An output screenshot can include other windows and permit clicks anywhere on that output. Screenshot references are single-use for input. Check the current state again after acting. Screenshot attachments are retained by the DSH profile.
 
+## Live desktop sessions
+
+v0.9 adds a Skydive-style Linux runtime with `computer_session_start`, `computer_session_frame`, `computer_session_action` and `computer_session_stop`. Sessions are Agent-owned, keep only the newest frame, reject stale frame tokens, execute bounded action batches in order and release their refresh timer on stop or expiry. This is the Linux runtime layer; voice input, a dedicated streaming Agent loop and screen annotation UI remain host-level follow-ups.
+
 ## Official DSH CUA
 
 On DSH `0.3.0-rc.4` or newer, the plugin also registers the official `cua` provider. It exposes `cua.listApps()`, `cua.getApp()`, `app.getWindows()`, `window.getScreenshot()`, accessibility trees and typed input through DSH's shared authorization and Agent lifecycle. The Linux adapter maps `getState` to an AT-SPI tree with element ids and supports `listActions`, `invoke` and `performAction`, plus screenshot-coordinate click, scroll and drag. The legacy `niri_*` tools remain available for existing prompts.
