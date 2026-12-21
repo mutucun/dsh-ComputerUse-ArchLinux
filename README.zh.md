@@ -29,7 +29,7 @@
 - **一个插件，六种桌面路径。** `compositor: auto` 依次识别 niri、Sway、Hyprland、GNOME/KDE 门户，最后尝试通用 Wayland。
 - **官方 DSH CUA provider。** `cua.listApps()`、`getApp()`、`getWindows()`、`getScreenshot()`、无障碍树和结构化输入，共用 DSH 的授权与 Agent 生命周期。
 - **默认安全。** 未显式开启前保持只读；输入要求当前前台窗口的新截图；每个 `snapshotId` 只能使用一次。
-- **实测而非猜测。** 55 个 TypeScript 测试、27 个 Python 测试，以及可复现的 Sway、通用 Wayland、Hyprland、X11 隔离验收脚本。
+- **实测而非猜测。** 58 个 TypeScript 测试、30 个 Python 测试，以及可复现的 Sway、通用 Wayland、Hyprland、X11 隔离验收脚本。
 - **MIT 开源，保留上游署名。** niri 基础实现来自 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2)，沿用其 MIT 许可。
 
 ## 安装
@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-computer-use-archlinux
 或下载 Release 附件后，在安装包所在目录执行：
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.3/dsh-computer-use-archlinux-0.8.3.tgz
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.3.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.9.0/dsh-computer-use-archlinux-0.9.0.tgz
+dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.9.0.tgz"
 ```
 
 也可以在 [dsh-market](https://github.com/dsh-market/dsh-market) 中打开 **Plugins → Discover**，搜索 `dsh-Linux-Computer-Use` 安装。从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。
@@ -99,12 +99,16 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.3.tgz"
 | `niri_input` | 基于新截图点击、移动、拖拽、滚动、按键或输入文本。 |
 | `niri_accessibility` | 读取有界、按 PID/标题匹配的 AT-SPI 树。 |
 | `niri_activate` | 调用该树中元素声明的动作。 |
+| `computer_session_start` | 启动按 Agent 隔离的最新帧桌面会话。 |
+| `computer_session_frame` | 返回实时会话的最新截图。 |
+| `computer_session_action` | 在当前帧上按顺序执行动作批次，并返回下一帧。 |
+| `computer_session_stop` | 停止实时会话并释放刷新定时器。 |
 
 输入需要显式开启。开启后建议先在临时应用中验证。整屏截图可能包含其他窗口，整屏上的坐标也可以点到它们。截图返回的 `snapshotId` 只允许一次输入，操作后应重新观察当前状态。截图附件由 DSH profile 保留。
 
 ## 实时桌面会话
 
-v0.9 新增类似 Skydive 的 Linux runtime：`computer_session_start`、`computer_session_frame`、`computer_session_action` 和 `computer_session_stop`。会话按 Agent 隔离，只保留最新帧，拒绝过期 frame token，动作批次按顺序执行，并在停止或过期时释放刷新定时器。这是 Linux 运行时层，语音输入、专用 streaming Agent loop 和屏幕标注 UI 仍属于后续宿主集成。
+v0.9 新增类似 Skydive 的 Linux runtime：`computer_session_start`、`computer_session_frame`、`computer_session_action` 和 `computer_session_stop`。会话按 Agent 隔离，只保留最新帧，拒绝过期 frame token，动作批次按顺序执行，并在停止或过期时释放刷新定时器。这是 Linux 运行时层，语音输入、专用 streaming Agent loop 和屏幕标注 UI 仍属于后续宿主集成。见[实时桌面会话](docs/live-session.md)。
 
 ## 官方 DSH CUA
 

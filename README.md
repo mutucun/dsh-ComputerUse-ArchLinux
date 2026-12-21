@@ -29,7 +29,7 @@ A native Linux Computer Use provider for [DeepSeek Harness](https://github.com/d
 - **One plugin, six desktop paths.** `compositor: auto` detects niri, Sway and Hyprland first, then GNOME/KDE portals, then generic Wayland.
 - **Official DSH CUA provider.** `cua.listApps()`, `getApp()`, `getWindows()`, `getScreenshot()`, accessibility trees and typed input share DSH's authorization and Agent lifecycle.
 - **Safety by default.** Read-only until you opt in, input requires a fresh foreground screenshot, and each `snapshotId` is single-use.
-- **Tested, not guessed.** 55 TypeScript tests and 27 Python tests, plus reproducible isolated acceptance scripts for Sway, generic Wayland, Hyprland and X11.
+- **Tested, not guessed.** 58 TypeScript tests and 30 Python tests, plus reproducible isolated acceptance scripts for Sway, generic Wayland, Hyprland and X11.
 - **MIT, with upstream credit.** The niri foundation comes from [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) under the MIT license.
 
 ## Install
@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-computer-use-archlinux
 Or download the release tarball and install it from the directory that contains it:
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.8.3/dsh-computer-use-archlinux-0.8.3.tgz
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.3.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.9.0/dsh-computer-use-archlinux-0.9.0.tgz
+dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.9.0.tgz"
 ```
 
 You can also install it from [dsh-market](https://github.com/dsh-market/dsh-market): open **Plugins → Discover** and search for `dsh-Linux-Computer-Use`. To build the tarball from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.
@@ -99,12 +99,16 @@ Restart the profile in the current desktop session. `pythonCommand` defaults to 
 | `niri_input` | Click, move, drag, scroll, press a key or type text using a fresh screenshot. |
 | `niri_accessibility` | Read a bounded, PID/title-matched AT-SPI tree. |
 | `niri_activate` | Invoke an action advertised for an element in that tree. |
+| `computer_session_start` | Start an Agent-owned latest-frame desktop session. |
+| `computer_session_frame` | Return the newest frame of a live session. |
+| `computer_session_action` | Run an ordered action batch on the current frame and return the next frame. |
+| `computer_session_stop` | Stop a live session and release its timer. |
 
 Input is opt-in. When enabling it, start with a disposable application. An output screenshot can include other windows and permit clicks anywhere on that output. Screenshot references are single-use for input. Check the current state again after acting. Screenshot attachments are retained by the DSH profile.
 
 ## Live desktop sessions
 
-v0.9 adds a Skydive-style Linux runtime with `computer_session_start`, `computer_session_frame`, `computer_session_action` and `computer_session_stop`. Sessions are Agent-owned, keep only the newest frame, reject stale frame tokens, execute bounded action batches in order and release their refresh timer on stop or expiry. This is the Linux runtime layer; voice input, a dedicated streaming Agent loop and screen annotation UI remain host-level follow-ups.
+v0.9 adds a Skydive-style Linux runtime with `computer_session_start`, `computer_session_frame`, `computer_session_action` and `computer_session_stop`. Sessions are Agent-owned, keep only the newest frame, reject stale frame tokens, execute bounded action batches in order and release their refresh timer on stop or expiry. This is the Linux runtime layer; voice input, a dedicated streaming Agent loop and screen annotation UI remain host-level follow-ups. See [live desktop sessions](docs/live-session.md).
 
 ## Official DSH CUA
 
