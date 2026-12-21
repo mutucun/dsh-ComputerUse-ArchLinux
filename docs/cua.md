@@ -35,4 +35,8 @@ v0.8 的包目标是 DSH `0.3.0-rc.4` 版本线。v0.7.x 保留给只需要旧�
 
 ## 当前限制
 
-官方 CUA Linux adapter 已覆盖应用发现、窗口发现、截图、窗口激活、文本、按键、指针、滚动、拖拽，以及 AT-SPI 树上的 `listActions`、`invoke` 和 `performAction`。`getState` 返回的树文本带元素 ID（`e1`、`e2`…），元素操作会重新校验节点身份。`setValue`、`selectText`、`sendKeyEvent` 和 `toggleMouse` 仍返回未实现错误，相关场景继续使用旧版 `niri_*` 工具。
+官方 CUA Linux adapter 覆盖应用发现、窗口发现、截图、窗口激活、文本、按键、指针、滚动、拖拽，以及 AT-SPI 树上的 `listActions`、`invoke`、`performAction`、`setValue`、`selectText`、`sendKeyEvent`、`toggleMouse`。`getState` 返回的树文本带元素 ID（`e1`、`e2`…），元素操作会重新校验节点身份。
+
+- `setValue` 优先使用 EditableText.set_text_contents，其次使用 Value.set_current_value。
+- `selectText` 需要在节点文本中唯一匹配；可传 prefix/suffix 上下文，支持 selectionType=text、cursor_before、cursor_after。
+- `sendKeyEvent` 与 `toggleMouse` 通过 AT-SPI 合成键盘/鼠标事件；toggleMouse 使用窗口中心点，要求无障碍总线可用。

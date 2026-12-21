@@ -2,6 +2,11 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.8.3
+
+- 官方 CUA 适配器补全剩余四个方法：`setValue`（EditableText/Value）、`selectText`（Text, prefix/suffix, cursor_before/cursor_after）、`sendKeyEvent` 和 `toggleMouse`（AT-SPI 合成事件）。
+- 能力声明加入 `setValue`、`selectText`、`sendKeyEvent`、`toggleMouse`。
+
 ## 0.8.2
 
 - 官方 CUA 适配器补全元素级操作：`getState` 返回带元素 ID 的 AT-SPI 树，并支持 `listActions`、`invoke`、`performAction`。

@@ -178,7 +178,7 @@ def accessibility(request):
         actions = [] if action is None else [action.get_action_name(i) for i in range(action.get_n_actions())]
         return {"path": path, "name": node.get_name()[:request["maxTextLength"]], "role": node.get_role_name(), "actions": actions}
 
-    if request["operation"] == "act":
+    def resolve_node():
         node = root
         for index in request["node"]["path"]:
             if not 0 <= index < node.get_child_count():
@@ -187,11 +187,87 @@ def accessibility(request):
         current = describe(node, request["node"]["path"])
         if current != request["node"]:
             raise RuntimeError("Accessibility node changed; inspect again")
+        return node
+
+    if request["operation"] == "act":
+        node = resolve_node()
+        current = describe(node, request["node"]["path"])
         if request["action"] not in current["actions"]:
             raise RuntimeError("The node does not advertise that action")
         accepted = node.get_action_iface().do_action(current["actions"].index(request["action"]))
         if not accepted:
             raise RuntimeError("The application rejected its accessibility action")
+        return {"dispatched": True}
+
+    if request["operation"] == "set_value":
+        node = resolve_node()
+        value = request["value"]
+        editable = node.get_editable_text_iface()
+        if editable is not None:
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+            if not editable.set_text_contents(text):
+                raise RuntimeError("The application rejected the value")
+            return {"dispatched": True}
+        value_iface = node.get_value_iface()
+        if value_iface is None:
+            raise RuntimeError("Node does not expose a writable value")
+        if isinstance(value, bool):
+            numeric = 1.0 if value else 0.0
+        elif isinstance(value, (int, float)):
+            numeric = float(value)
+        elif isinstance(value, str):
+            try:
+                numeric = float(value)
+            except ValueError:
+                raise RuntimeError("Node requires a numeric value")
+        else:
+            raise ValueError("Unsupported value type for this node")
+        if not value_iface.set_current_value(numeric):
+            raise RuntimeError("The application rejected the value")
+        return {"dispatched": True}
+
+    if request["operation"] == "select_text":
+        node = resolve_node()
+        text_iface = node.get_text_iface()
+        if text_iface is None:
+            raise RuntimeError("Node does not expose a text interface")
+        # gi.overrides.Atspi.Accessible shadows get_text with a 1-argument deprecated
+        # method; call the Text interface explicitly to reach its (start, end) form.
+        whole = Atspi.Text.get_text(text_iface, 0, text_iface.get_character_count())
+        needle = request["text"]
+        prefix = request.get("prefix") or ""
+        suffix = request.get("suffix") or ""
+        matches = []
+        start = 0
+        while True:
+            found = whole.find(needle, start)
+            if found < 0:
+                break
+            matches.append(found)
+            start = found + max(1, len(needle))
+        if prefix:
+            matches = [i for i in matches if i >= len(prefix) and whole[i - len(prefix):i] == prefix]
+        if suffix:
+            matches = [i for i in matches if whole[i + len(needle):i + len(needle) + len(suffix)] == suffix]
+        if len(matches) != 1:
+            raise RuntimeError("Text is absent or ambiguous; supply adjacent context")
+        begin = matches[0]
+        end = begin + len(needle)
+        selection = request.get("selectionType") or "text"
+        if selection == "text":
+            accepted = Atspi.Text.set_selection(text_iface, 0, begin, end)
+            if accepted:
+                chosen = Atspi.Text.get_selection(text_iface, 0)
+                if chosen is not None and (chosen[0], chosen[1]) != (begin, end):
+                    raise RuntimeError("Text selection did not match the requested range")
+        elif selection == "cursor_before":
+            accepted = Atspi.Text.set_caret_offset(text_iface, begin)
+        elif selection == "cursor_after":
+            accepted = Atspi.Text.set_caret_offset(text_iface, end)
+        else:
+            raise ValueError("Unknown selectionType")
+        if not accepted:
+            raise RuntimeError("The application rejected the text selection")
         return {"dispatched": True}
 
     queue, nodes = [(root, [])], []
@@ -208,6 +284,36 @@ def accessibility(request):
         else:
             truncated |= count > 0
     return {"nodes": nodes, "truncated": truncated or bool(queue)}
+
+
+def key_event(request):
+    """Send one AT-SPI synthesized key press or release by XKB keysym name."""
+    import ctypes as c
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+    xkb = c.CDLL("libxkbcommon.so.0")
+    xkb.xkb_keysym_from_name.argtypes = (c.c_char_p, c.c_int)
+    name = request["key"].encode("utf-8")
+    keysym = xkb.xkb_keysym_from_name(name, 0) or xkb.xkb_keysym_from_name(name, 1)
+    if not keysym:
+        raise ValueError("Unknown XKB key name")
+    mode = Atspi.KeySynthType.PRESS if request["direction"] == "down" else Atspi.KeySynthType.RELEASE
+    if not Atspi.generate_keyboard_event(keysym, None, mode):
+        raise RuntimeError("The accessibility bus rejected the key event")
+    return {"dispatched": True}
+
+
+def toggle_mouse(request):
+    """Send one AT-SPI synthesized mouse button press or release at a screen point."""
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+    button = {"left": "b1", "middle": "b2", "right": "b3"}[request["button"]]
+    suffix = "p" if request["direction"] == "down" else "r"
+    if not Atspi.generate_mouse_event(int(request["x"]), int(request["y"]), button + suffix):
+        raise RuntimeError("The accessibility bus rejected the mouse button event")
+    return {"dispatched": True}
 
 
 def window_action(action):
@@ -277,7 +383,11 @@ def main(request):
         return window_action(request["action"])
     if request["operation"] == "pointer":
         return pointer(request)
-    if request["operation"] in ("list_accessible", "tree", "act"):
+    if request["operation"] == "key_event":
+        return key_event(request)
+    if request["operation"] == "toggle_mouse":
+        return toggle_mouse(request)
+    if request["operation"] in ("list_accessible", "tree", "act", "set_value", "select_text"):
         return accessibility(request)
     raise ValueError("Unknown helper operation")
 

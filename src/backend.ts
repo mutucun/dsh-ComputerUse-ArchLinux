@@ -176,6 +176,17 @@ export class DesktopBackend {
     return { snapshotId, windowId, ...tree }
   }
 
+  /** Run a supplementary AT-SPI operation for one official CUA window target.
+   * @param windowId - shared window id, or undefined for a global AT-SPI operation.
+   * @param request - helper operation fields, such as set_value or select_text.
+   * @param signal - execution cancellation.
+   */
+  async accessibilityOperation(windowId: number | undefined, request: object, signal: AbortSignal) {
+    if (windowId === undefined) return this.desktop.tree(request, signal)
+    const target = await this.semanticTarget(windowId, signal)
+    return this.desktop.tree({ ...this.accessibilityRequest(target), ...request }, signal)
+  }
+
   /** Activate only a node/action pair advertised by this Agent's prior tree.
    * @param id - tree snapshot capability.
    * @param path - exact child-index path in that tree.

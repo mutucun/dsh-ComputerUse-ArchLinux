@@ -110,6 +110,88 @@ class HelperTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "absent or ambiguous"):
                 desktop.accessibility(dict(request, pid=100))
 
+    def test_set_value_prefers_editable_text_then_numeric_value(self):
+        class Editable(Node):
+            def __init__(self):
+                super().__init__("Editor")
+                self.text = ""
+
+            def get_editable_text_iface(self): return self
+            def set_text_contents(self, text): self.text = text; return True
+            def get_value_iface(self): return None
+
+        class Numeric(Node):
+            def __init__(self):
+                super().__init__("Slider")
+                self.value = None
+
+            def get_editable_text_iface(self): return None
+            def get_value_iface(self): return self
+            def set_current_value(self, value): self.value = value; return True
+
+        editable, numeric = Editable(), Numeric()
+        window = Node("Target", children=[editable, numeric])
+        tree = Node("Desktop", children=[Node("App", children=[window])])
+        atspi = types.SimpleNamespace(get_desktop=lambda _index: tree, set_timeout=lambda *_args: None)
+        modules = {"gi": types.SimpleNamespace(require_version=lambda *_args: None), "gi.repository": types.SimpleNamespace(Atspi=atspi)}
+        request = dict(pid=42, title="Target", timeoutMs=1000, maxTextLength=100, maxNodes=20, maxDepth=12, operation="tree")
+        with patch.dict(sys.modules, modules):
+            nodes = desktop.accessibility(request)["nodes"]
+            self.assertEqual(desktop.accessibility(dict(request, operation="set_value", node=nodes[1], value="hello")), {"dispatched": True})
+            self.assertEqual(editable.text, "hello")
+            self.assertEqual(desktop.accessibility(dict(request, operation="set_value", node=nodes[2], value=4.5)), {"dispatched": True})
+            self.assertEqual(numeric.value, 4.5)
+
+    def test_select_text_locates_exact_range_and_supports_caret(self):
+        class TextNode(Node):
+            def __init__(self):
+                super().__init__("Text")
+                self.text = "before hello after hello"
+                self.selection = None
+                self.caret = None
+
+            def get_text_iface(self): return self
+            def get_character_count(self): return len(self.text)
+            def get_text(self, start, end): return self.text[start:end]
+            def set_selection(self, index, start, end): self.selection = (start, end); return True
+            def get_selection(self, index): return self.selection
+            def set_caret_offset(self, offset): self.caret = offset; return True
+
+        text = TextNode()
+        window = Node("Target", children=[text])
+        tree = Node("Desktop", children=[Node("App", children=[window])])
+        text_api = types.SimpleNamespace(
+            get_text=lambda node, start, end: node.get_text(start, end),
+            set_selection=lambda node, index, start, end: node.set_selection(index, start, end),
+            get_selection=lambda node, index: node.get_selection(index),
+            set_caret_offset=lambda node, offset: node.set_caret_offset(offset),
+        )
+        atspi = types.SimpleNamespace(get_desktop=lambda _index: tree, set_timeout=lambda *_args: None, Text=text_api)
+        modules = {"gi": types.SimpleNamespace(require_version=lambda *_args: None), "gi.repository": types.SimpleNamespace(Atspi=atspi)}
+        request = dict(pid=42, title="Target", timeoutMs=1000, maxTextLength=100, maxNodes=20, maxDepth=12, operation="tree")
+        with patch.dict(sys.modules, modules):
+            node = desktop.accessibility(request)["nodes"][1]
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"): desktop.accessibility(dict(request, operation="select_text", node=node, text="hello"))
+            self.assertEqual(desktop.accessibility(dict(request, operation="select_text", node=node, text="hello", suffix=" after")), {"dispatched": True})
+            self.assertEqual(text.selection, (7, 12))
+            self.assertEqual(desktop.accessibility(dict(request, operation="select_text", node=node, text="hello", suffix=" after", selectionType="cursor_after")), {"dispatched": True})
+            self.assertEqual(text.caret, 12)
+
+    def test_key_event_and_toggle_mouse_use_atspi_synthesis(self):
+        events = []
+        class KeySynthType:
+            PRESS = 0
+            RELEASE = 1
+        atspi = types.SimpleNamespace(KeySynthType=KeySynthType,
+            generate_keyboard_event=lambda k, s, m: events.append(("key", k, m)) or True,
+            generate_mouse_event=lambda x, y, n: events.append(("mouse", x, y, n)) or True)
+        fake_xkb = types.SimpleNamespace(xkb_keysym_from_name=lambda name, flags: 0xff0d if name == b"Return" else 0)
+        modules = {"gi": types.SimpleNamespace(require_version=lambda *_args: None), "gi.repository": types.SimpleNamespace(Atspi=atspi)}
+        with patch.dict(sys.modules, modules), patch("ctypes.CDLL", return_value=fake_xkb):
+            self.assertEqual(desktop.key_event({"key": "Return", "direction": "down"}), {"dispatched": True})
+            self.assertEqual(desktop.toggle_mouse({"button": "left", "direction": "down", "x": 12, "y": 34}), {"dispatched": True})
+        self.assertEqual(events, [("key", 0xff0d, 0), ("mouse", 12, 34, "b1p")])
+
 
 if __name__ == "__main__":
     unittest.main()

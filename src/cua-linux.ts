@@ -50,8 +50,9 @@ function capabilities(config: Config) {
     platform: 'linux', permissions: { accessibility: config.accessibility, screenRecording: true },
     appLevelAccessibility: false, systemInput: false, keyboard: ['window'], sessionLocked: false,
     methods: ['getCapabilities', 'listApps', 'findApps', 'getApp', 'activate', 'show', 'listWindows', 'getState',
-      'listActions', 'getActionSchema', 'performAction', 'invoke', 'mouseMove', 'click', 'typeText', 'pressKey',
-      'paste', 'scroll', 'drag', 'screenshot'], coordinateSpace: 'screenshot-pixels', browser: false,
+      'listActions', 'getActionSchema', 'performAction', 'invoke', 'setValue', 'selectText', 'mouseMove', 'click',
+      'typeText', 'pressKey', 'sendKeyEvent', 'toggleMouse', 'paste', 'scroll', 'drag', 'screenshot'],
+    coordinateSpace: 'screenshot-pixels', browser: false,
   }
 }
 
@@ -136,6 +137,31 @@ async function operation(request: Request, options: LinuxCuaOptions, owner: obje
     const snapshot = snapshots.get(p.snapshotId)!
     await backend.activate(snapshot.backendSnapshotId as any, node.path, action, owner, new AbortController().signal)
     snapshots.delete(p.snapshotId)
+    return { dispatched: true } as any
+  }
+  if (request.method === 'setValue' || request.method === 'selectText') {
+    const snapshot = snapshots.get(p.snapshotId)
+    const node = snapshotNode(snapshots, p)
+    if (request.method === 'setValue') {
+      await backend.accessibilityOperation(numericWindow(snapshot!.windowId),
+        { operation: 'set_value', node, value: p.value }, new AbortController().signal)
+    } else {
+      await backend.accessibilityOperation(numericWindow(snapshot!.windowId), { operation: 'select_text', node,
+        text: p.text, prefix: p.prefix, suffix: p.suffix, selectionType: p.selectionType }, new AbortController().signal)
+    }
+    return { dispatched: true } as any
+  }
+  if (request.method === 'sendKeyEvent') {
+    await backend.accessibilityOperation(undefined, { operation: 'key_event', key: p.key, direction: p.direction }, new AbortController().signal)
+    return { dispatched: true } as any
+  }
+  if (request.method === 'toggleMouse') {
+    const target = appWindows(p.appHandle).find((w: any) => windowId(w.id) === p.windowId)
+    if (!target) throw new Error('Window not found')
+    const box = bounds(state, target)
+    await backend.accessibilityOperation(undefined, { operation: 'toggle_mouse', button: p.mouseButton,
+      direction: p.direction, x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) },
+      new AbortController().signal)
     return { dispatched: true } as any
   }
   if (request.method === 'typeText' || request.method === 'paste') {

@@ -21,6 +21,7 @@ function fakeBackend() {
       { path: [0], name: 'Increment', role: 'push button', actions: ['click'] },
     ], truncated: false }),
     activate: async (...args: unknown[]) => { calls.push(['activate', ...args]); return { dispatched: true } },
+    accessibilityOperation: async (...args: unknown[]) => { calls.push(['accessibilityOperation', ...args]); return { dispatched: true } },
   } as any
   return { backend, calls }
 }
@@ -126,5 +127,25 @@ it('drives the official CuaApi facade through the Linux channel', async () => {
   expect(await window.listActions('e2' as never)).toEqual(['click'])
   const result = await window.invoke('e2' as never)
   expect(result.dispatched).toBe(true)
+  channel.close()
+})
+
+it('maps setValue, selectText, sendKeyEvent and toggleMouse to the Linux backend', async () => {
+  const { backend, calls } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
+  const app = await reply(channel, { method: 'getApp', params: { selector: 'linux-app:b3JnLnRlc3QuRWRpdG9y' } })
+  const appHandle = app.result.appHandle
+  const state = await reply(channel, { method: 'getState', params: { appHandle, windowId: 'linux-window:7' } })
+  const { snapshotId } = StateResult.parse(state.result)
+  const base = { appHandle, windowId: 'linux-window:7', snapshotId, elementId: 'e2' }
+  expect(ActionResult.parse((await reply(channel, { method: 'setValue', params: { ...base, value: 'hello' } })).result).dispatched).toBe(true)
+  expect(ActionResult.parse((await reply(channel, { method: 'selectText', params: { ...base, text: 'Inc' } })).result).dispatched).toBe(true)
+  expect(ActionResult.parse((await reply(channel, { method: 'sendKeyEvent', params: { appHandle, windowId: 'linux-window:7', key: 'Return', direction: 'down' } })).result).dispatched).toBe(true)
+  expect(ActionResult.parse((await reply(channel, { method: 'toggleMouse', params: { appHandle, windowId: 'linux-window:7', mouseButton: 'left', direction: 'down' } })).result).dispatched).toBe(true)
+  const ops = calls.filter(call => Array.isArray(call) && call[0] === 'accessibilityOperation').map(call => (call as any[])[2])
+  expect(ops[0]).toMatchObject({ operation: 'set_value', value: 'hello' })
+  expect(ops[1]).toMatchObject({ operation: 'select_text', text: 'Inc' })
+  expect(ops[2]).toMatchObject({ operation: 'key_event', key: 'Return', direction: 'down' })
+  expect(ops[3]).toMatchObject({ operation: 'toggle_mouse', button: 'left', direction: 'down' })
   channel.close()
 })

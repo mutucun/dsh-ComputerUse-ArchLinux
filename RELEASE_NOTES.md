@@ -1,3 +1,21 @@
+# v0.8.3
+
+官方 CUA 适配器补全剩余四个方法。
+
+## 变化
+
+- `setValue`：优先 EditableText.set_text_contents，其次 Value.set_current_value。
+- `selectText`：Text 接口唯一性匹配，支持 prefix/suffix 与 cursor_before/cursor_after。
+- `sendKeyEvent`：AT-SPI 合成 key down/key up。
+- `toggleMouse`：AT-SPI 合成鼠标按钮按下/释放（使用窗口中心点）。
+- 能力声明加入这四个方法；新增 helper 与 cua-linux 单元测试。
+
+## 验证
+
+- 56 个 TypeScript 测试、30 个 Python 测试、typecheck、lint 通过。
+
+---
+
 # v0.8.2
 
 官方 CUA 适配器补全元素级无障碍操作。
