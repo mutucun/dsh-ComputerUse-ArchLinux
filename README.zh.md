@@ -29,7 +29,7 @@
 - **一个插件，六种桌面路径。** `compositor: auto` 依次识别 niri、Sway、Hyprland、GNOME/KDE 门户，最后尝试通用 Wayland。
 - **官方 DSH CUA provider。** `cua.listApps()`、`getApp()`、`getWindows()`、`getScreenshot()`、无障碍树和结构化输入，共用 DSH 的授权与 Agent 生命周期。
 - **默认安全。** 未显式开启前保持只读；输入要求当前前台窗口的新截图；每个 `snapshotId` 只能使用一次。
-- **实测而非猜测。** 52 个 TypeScript 测试、27 个 Python 测试，以及可复现的 Sway、通用 Wayland、Hyprland、X11 隔离验收脚本。
+- **实测而非猜测。** 55 个 TypeScript 测试、27 个 Python 测试，以及可复现的 Sway、通用 Wayland、Hyprland、X11 隔离验收脚本。
 - **MIT 开源，保留上游署名。** niri 基础实现来自 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2)，沿用其 MIT 许可。
 
 ## 安装
@@ -104,7 +104,7 @@ dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.8.2.tgz"
 
 ## 官方 DSH CUA
 
-在 DSH `0.3.0-rc.4` 及更高版本上，插件还会注册官方 `cua` provider。它通过 DSH 共享的授权和 Agent 生命周期提供 `cua.listApps()`、`cua.getApp()`、`app.getWindows()`、`window.getScreenshot()`、无障碍树和结构化键鼠输入。旧版 `niri_*` 工具继续保留，已有提示词无需修改。
+在 DSH `0.3.0-rc.4` 及更高版本上，插件还会注册官方 `cua` provider。它通过 DSH 共享的授权和 Agent 生命周期提供 `cua.listApps()`、`cua.getApp()`、`app.getWindows()`、`window.getScreenshot()`、无障碍树和结构化键鼠输入。Linux 适配器把 `getState` 映射为带元素 ID 的 AT-SPI 树，并支持 `listActions`、`invoke`、`performAction`，以及基于截图坐标的点击、滚动和拖拽。旧版 `niri_*` 工具继续保留，已有提示词无需修改。
 
 只有宿主提供官方 CUA 服务时才会启用 `cua` 接口。旧版 DSH 继续使用旧工具，v0.8 的包兼容声明目标是 DSH 0.3.0 版本线。
 

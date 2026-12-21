@@ -29,7 +29,7 @@ A native Linux Computer Use provider for [DeepSeek Harness](https://github.com/d
 - **One plugin, six desktop paths.** `compositor: auto` detects niri, Sway and Hyprland first, then GNOME/KDE portals, then generic Wayland.
 - **Official DSH CUA provider.** `cua.listApps()`, `getApp()`, `getWindows()`, `getScreenshot()`, accessibility trees and typed input share DSH's authorization and Agent lifecycle.
 - **Safety by default.** Read-only until you opt in, input requires a fresh foreground screenshot, and each `snapshotId` is single-use.
-- **Tested, not guessed.** 52 TypeScript tests and 27 Python tests, plus reproducible isolated acceptance scripts for Sway, generic Wayland, Hyprland and X11.
+- **Tested, not guessed.** 55 TypeScript tests and 27 Python tests, plus reproducible isolated acceptance scripts for Sway, generic Wayland, Hyprland and X11.
 - **MIT, with upstream credit.** The niri foundation comes from [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) under the MIT license.
 
 ## Install
@@ -104,7 +104,7 @@ Input is opt-in. When enabling it, start with a disposable application. An outpu
 
 ## Official DSH CUA
 
-On DSH `0.3.0-rc.4` or newer, the plugin also registers the official `cua` provider. It exposes `cua.listApps()`, `cua.getApp()`, `app.getWindows()`, `window.getScreenshot()`, accessibility trees and typed input through DSH's shared authorization and Agent lifecycle. The legacy `niri_*` tools remain available for existing prompts.
+On DSH `0.3.0-rc.4` or newer, the plugin also registers the official `cua` provider. It exposes `cua.listApps()`, `cua.getApp()`, `app.getWindows()`, `window.getScreenshot()`, accessibility trees and typed input through DSH's shared authorization and Agent lifecycle. The Linux adapter maps `getState` to an AT-SPI tree with element ids and supports `listActions`, `invoke` and `performAction`, plus screenshot-coordinate click, scroll and drag. The legacy `niri_*` tools remain available for existing prompts.
 
 The official CUA surface is enabled only when the host provides the DSH CUA services. Older DSH versions continue to use the legacy tools, while v0.8's package compatibility declaration targets the 0.3.0 release line.
 
