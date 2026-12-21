@@ -2,6 +2,12 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.8.0
+
+- 接入 DSH 官方 `@deepseek-ai/dsh-cua` provider，提供 Linux App/Window 对象和 `cua` 工具，同时保留 `niri_*` 兼容工具。
+- 复用现有 Wayland、X11、Portal 和 AT-SPI 适配器，加入 Agent 级 CUA channel 和官方生命周期。
+
+
 ## 0.7.2
 
 - 修正 xdg-desktop-portal RemoteDesktop 的 `NotifyPointerButton` 参数签名，兼容 Ubuntu 等使用两个 `uint32` 参数的实现。

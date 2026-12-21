@@ -48,7 +48,9 @@ export interface Config {
 const duration = (value: number) => s.number().step(1).min(1).max(MAX_TIMER_DELAY_MS).default(value)
 const command = (value: string) => s.string().pattern(/\S/u).default(value)
 /** Validate paths, resource budgets and Settings UI controls. */
-export const Config = s.object({
+// Explicit annotation keeps declaration output portable when DSH 0.3 pulls a
+// second schemastery minor into the profile's pnpm graph.
+export const Config: any = s.object({ // eslint-disable-line @typescript-eslint/no-explicit-any
   readOnly: s.boolean().default(true).volatile(),
   desktop: s.union(['auto', 'wayland', 'x11'] as const).default('auto'),
   display: s.string(),

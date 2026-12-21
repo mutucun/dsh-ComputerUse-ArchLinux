@@ -94,6 +94,17 @@ export class DesktopBackend {
     return { data: { snapshotId, windowId, area, output: frame.output, width: image.width, height: image.height, coordinates: 'stored-image-pixels' }, image }
   }
 
+  /** Capture raw PNG bytes for the official CUA native protocol. */
+  async nativeCapture(windowId: number, signal: AbortSignal, area: 'window' | 'output' = 'window') {
+    const frame = frameFor(await this.state(signal), windowId, area)
+    const data = await this.desktop.capture(frame, signal)
+    if (frameFor(await this.state(signal), windowId, area).fingerprint !== frame.fingerprint) {
+      throw new Error('Window changed during capture; capture again')
+    }
+    if (data.byteLength > this.config.maxImageBytes) throw new Error('Screenshot exceeds maxImageBytes')
+    return { data, frame }
+  }
+
   /** Use niri's semantic API instead of simulated desktop shortcuts.
    * @param request - focus or move operation, with app identity copied from observation.
    * @param signal - invocation cancellation.

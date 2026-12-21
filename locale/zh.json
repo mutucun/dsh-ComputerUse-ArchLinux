@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Niri 计算机操作",
-    "description": "通过 IPC、无障碍接口及带状态校验的 Wayland 输入观察和操作本地 niri 桌面，默认只读。"
+    "title": "Linux 桌面操控",
+    "description": "让 DeepSeek Harness 观察和操作 Linux 桌面：截图、鼠标键盘、AT-SPI 控件动作，支持 niri、Sway、Hyprland、通用 Wayland、X11 和桌面门户，默认只读。"
   }
 }

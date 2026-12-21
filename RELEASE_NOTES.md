@@ -1,3 +1,26 @@
+# v0.8.0
+
+接入 DSH 官方 `@deepseek-ai/dsh-cua` provider。
+
+## 新增
+
+- DSH `0.3.0-rc.4` 及更高版本注册官方 `cua` provider，支持应用发现、应用选择、窗口列表、截图、激活、文本、按键、点击、移动、拖拽和滚动的统一接口。
+- 保留全部 `niri_*` 工具，旧提示词继续可用。
+- 官方 CUA channel 复用 Linux 的 niri、Sway、Hyprland、generic Wayland、X11 和 Portal 后端，并按 Agent 独立隔离。
+- 新增 `docs/cua.md` 记录官方对象模型与 Linux 适配映射。
+
+## 验证
+
+- 52 个 TypeScript 测试（含 2 个官方 CUA 协议映射测试）、27 个 helper/foreign/portal Python 测试、类型检查与 lint 通过。
+- 官方 CUA 包改为仅在宿主提供 0.3 服务时按需加载，旧 DSH 组合和单元测试不依赖其 peer 依赖图。
+
+## 限制
+
+- Linux 细粒度 `performAction`、`invoke`、`setValue` 和 `selectText` 仍优先通过 `niri_accessibility` / `niri_activate` 使用，官方 CUA 元素对象将在后续版本继续对齐。
+- v0.8 目标是 DSH `0.3.0-rc.4` 版本线。旧 DSH 使用 v0.7.x。
+
+---
+
 # v0.7.2
 
 修正不同 Linux 发行版的 xdg-desktop-portal RemoteDesktop 接口签名差异。

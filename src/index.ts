@@ -26,9 +26,7 @@ export { Config } from './config.ts'
 /** Cordis plugin identity. */
 export const name = 'niri'
 /** Screenshots are durable from the first activation, not optional base64 fallbacks. */
-export const inject = ['computerUse', 'tools', 'attachments']
-
-type ProviderName = Parameters<Context['computerUse']['register']>[0]
+export const inject = ['computerUse', 'tools', 'attachments', 'systemPrompt']
 
 /** Explicit deployment settings take precedence over a nested display. */
 export function detectDesktop(config: Config, env: NodeJS.ProcessEnv): 'wayland' | 'x11' {
@@ -142,7 +140,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     return child?.dispose()
   }, { global: true })
   ctx.effect(function* () {
-    yield ctx.computerUse.register((desktopKind === 'x11' ? 'x11' : compositor) as ProviderName)
+    const officialCuaAvailable = ctx.get('agents') !== undefined && ctx.get('ptcRuntime') !== undefined && ctx.get('userQuestions') !== undefined
+    if (!officialCuaAvailable) yield ctx.computerUse.register((desktopKind === 'x11' ? 'x11' : compositor) as Parameters<Context['computerUse']['register']>[0])
     child = ctx.plugin({ name: 'computer-use-session', inject, async apply(inner: Context) {
       inner.on('internal/plugin', fiber => {
         if (fiber === inner.fiber && fiber.uid === null) lifetime.abort(new Error('Computer-use provider unloaded'))
@@ -164,6 +163,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(config.commandTimeoutMs)])
         await backend.initialize(signal)
         signal.throwIfAborted()
+        // The official CUA surface exists only in DSH 0.3+. Keep the legacy
+        // provider usable on older DSH releases by loading it lazily.
+        if (officialCuaAvailable && inner.get('agents') !== undefined && inner.get('ptcRuntime') !== undefined && inner.get('userQuestions') !== undefined) {
+          const { installLinuxCua } = await import('./cua-linux.ts')
+          await installLinuxCua(inner, { backend, config })
+        }
         for (const definition of createTools(backend)) {
           inner.effect(() => inner.tools.register(definition))
         }

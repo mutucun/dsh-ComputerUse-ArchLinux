@@ -1,12 +1,16 @@
 {
   "name": "dsh-computer-use-archlinux",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Computer Use for DeepSeek Harness on Linux desktops.",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mutucun/dsh-Linux-Computer-Use.git"
+  },
+  "homepage": "https://github.com/mutucun/dsh-Linux-Computer-Use#readme",
+  "bugs": {
+    "url": "https://github.com/mutucun/dsh-Linux-Computer-Use/issues"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -24,6 +28,7 @@
     "helper/requirements.txt",
     "locale",
     "docs",
+    "assets",
     "cordis.patch.yml",
     "README.md",
     "README.zh.md",
@@ -43,7 +48,7 @@
   ],
   "engines": {
     "node": ">=24",
-    "dsh": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0"
+    "dsh": ">=0.3.0-rc.4 <0.4.0"
   },
   "os": [
     "linux"
@@ -58,8 +63,7 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.2.2-rc.5": "compatible",
-        "0.3.0-rc.1": "compatible"
+        "0.3.0-rc.4": "compatible"
       }
     }
   },
@@ -67,7 +71,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint src tests",
-    "test": "pnpm build && vitest run tests/unit.spec.ts tests/python.spec.ts tests/windows.spec.ts tests/x11.spec.ts tests/plugin.spec.ts",
+    "test": "pnpm build && vitest run tests/unit.spec.ts tests/python.spec.ts tests/windows.spec.ts tests/x11.spec.ts tests/cua-linux.spec.ts tests/plugin.spec.ts",
     "test:helper": "python3 -m unittest discover -s tests -p '*_test.py'",
     "test:desktop": "pnpm build && vitest run tests/desktop.spec.ts",
     "prepack": "pnpm build"
@@ -76,16 +80,18 @@
     "zod": "^4.1.12"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.1.0 <5.0.0",
-    "@deepseek-ai/dsh-attachment": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-computer-use": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-subprocess": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-subprocess-local": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-system-prompt": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-timeout": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.1 <0.4.0",
-    "@deepseek-ai/schemastery": ">=3.19.0 <4.0.0"
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-attachment": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-computer-use": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-subprocess": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-subprocess-local": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-timeout": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-cua": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-util-values": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4",
+    "@deepseek-ai/schemastery": "~3.20.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.1.0",
@@ -99,10 +105,23 @@
     "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.5",
     "@deepseek-ai/dsh-timeout": "0.2.2-rc.5",
     "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-cua": "0.3.0-rc.4",
+    "@deepseek-ai/dsh-util-values": "0.3.0-rc.4",
     "@deepseek-ai/schemastery": "3.19.0",
     "@types/node": "^24.0.0",
     "oxlint": "1.76.0",
     "typescript": "6.0.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.11",
+    "@deepseek-ai/dsh-scope": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-error": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-agent": "0.2.2-rc.5"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-cua": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-util-values": {
+      "optional": true
+    }
   }
 }

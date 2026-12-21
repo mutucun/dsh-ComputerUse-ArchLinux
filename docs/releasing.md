@@ -4,6 +4,6 @@ GitHub 仓库为 `mutucun/dsh-Linux-Computer-Use`，安装包名保持为 `dsh-c
 
 1. 完成适用的[隔离验收](testing.md#隔离验收的复现)和[物理桌面手动验收](testing.md#物理桌面手动验收)，如实填写 Release 说明中的版本和测试范围。运行 `pnpm install --frozen-lockfile`、`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper` 和 `pnpm pack --pack-destination .`。`test:helper` 包含 `helper_test.py`、`foreign_test.py` 与 `portal_test.py`，门户测试需要发行版的 GI/GStreamer/Portal XML 包。
 2. 公开仓库与 `dsh-plugin` topic 已就绪。新版本先改 `package.json` 的 `version`、`RELEASE_NOTES.md` 与[市场条目](market/mutucun__dsh-ComputerUse-ArchLinux.yml)里的固定 `url/name/tarball`，再打包、打 tag、上传附件，并从一个干净的 DSH profile 安装该 Release 附件确认可加载。
-3. 向 `awesome-dsh-plugin/awesome-dsh-plugin` 提交自己的条目文件。仓库重命名后，条目内容使用 `mutucun/dsh-Linux-Computer-Use`，安装包名仍为 `dsh-computer-use-archlinux`。 [收录指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
+3. 项目已在 `awesome-dsh-plugin/awesome-dsh-plugin` 收录（`data/plugins/mutucun__dsh-Linux-Computer-Use.yml`）。发版后提 PR 把 `tarball` 更新到新版本，并按需同步 `icon`。仓库重命名后，条目内容使用 `mutucun/dsh-Linux-Computer-Use`，安装包名仍为 `dsh-computer-use-archlinux`。 [收录指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
 
 后续发行更新安装包版本、DSH 兼容性和验证记录，然后同步市场条目的固定版本链接。GitHub Release 附件是首版计划的分发渠道，npm 发布可另行安排。

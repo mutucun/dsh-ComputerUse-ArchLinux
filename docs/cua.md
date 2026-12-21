@@ -1,0 +1,38 @@
+# 官方 CUA 适配
+
+v0.8 在 DSH `0.3.0-rc.4` 及更高版本上接入 `@deepseek-ai/dsh-cua`。
+
+## 两层接口
+
+插件同时保留两种接口。
+
+- `niri_*` 是 v0.7 及更早版本的兼容工具。它们直接暴露观察、截图、窗口动作、输入和 AT-SPI 操作。
+- `cua` 是官方对象模型。DSH 负责应用授权、Agent 归属、系统输入策略、操作日志和 `cua_run_code`。Linux provider 负责把对象操作映射到当前桌面适配器。
+
+```text
+cua.listApps()
+  -> Linux app identity
+cua.getApp(appId)
+  -> app.getWindows()
+  -> window.getScreenshot()
+  -> window.getAccessibilityTree()
+  -> window.click() / typeText() / pressKey() / scroll() / drag()
+```
+
+## Linux 映射
+
+- niri、Sway、Hyprland 使用已有窗口层和原生 Wayland 输入。
+- generic Wayland 使用 foreign-toplevel。协议没有窗口矩形时，官方 CUA 截图只能退化为输出截图。
+- X11 使用 EWMH/RandR、XTest 和 ImageMagick `import`。
+- Portal 使用 ScreenCast/RemoteDesktop 和 PipeWire。第一次屏幕或输入请求由系统弹出授权。
+- AT-SPI 元素操作仍复用 Linux helper。generic Wayland 没有 PID 时使用唯一的 PID/标题目标列表。
+
+## 兼容和生命周期
+
+官方 CUA provider 只有在 DSH 提供 `agents`、PTC runtime、User Questions 和官方 CUA 服务时才加载。旧 DSH 环境仍只加载 `niri_*` 工具。每个 Agent 的 CUA channel 独立，窗口和截图句柄不会跨 Agent 共享。Agent 关闭、取消、Portal 撤销或桌面连接断开时，provider 释放持有的桌面资源。
+
+v0.8 的包目标是 DSH `0.3.0-rc.4` 版本线。v0.7.x 保留给只需要旧工具接口的 DSH 环境。
+
+## 当前限制
+
+官方 CUA Linux adapter 的第一版先覆盖应用发现、窗口发现、截图、窗口激活、文本、按键、指针、滚动和拖拽的统一通路。细粒度 `performAction`、`invoke`、`setValue` 和 `selectText` 仍然优先通过旧版 AT-SPI 工具使用，待 Linux CUA 元素 ID 和官方树格式进一步对齐后再接入对象方法。
