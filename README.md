@@ -44,26 +44,26 @@ sudo pacman -S --needed niri grim wtype python-gobject at-spi2-core
 
 X11 needs `xdotool`, ImageMagick `import` and `xrandr`. GNOME, KDE and Wayland desktops without wlroots input protocols use `xdg-desktop-portal`, PipeWire, GStreamer and `python-gobject`. The first portal capture or input request opens a system consent dialog.
 
-`python-gobject` and `at-spi2-core` serve the accessibility tools; skip them and set `accessibility: false` if you only need screenshots and pointer input. The helper also needs `python-wayland`, which Arch does not package and system `pip` refuses to install (PEP 668). On first start the plugin creates its own virtual environment under `~/.local/share/dsh-computer-use-archlinux/venv`, installs `python-wayland==1.0.0` from PyPI and reuses it afterwards, so that first start needs network access. Set `pipIndexUrl` to use a mirror, or `autoProvision: false` to manage the environment yourself.
+`python-gobject` and `at-spi2-core` serve the accessibility tools; skip them and set `accessibility: false` if you only need screenshots and pointer input. The helper also needs `python-wayland`, which Arch does not package and system `pip` refuses to install (PEP 668). On first start the plugin creates its own virtual environment under `~/.local/share/dsh-linux-computer-use/venv`, installs `python-wayland==1.0.0` from PyPI and reuses it afterwards, so that first start needs network access. Set `pipIndexUrl` to use a mirror, or `autoProvision: false` to manage the environment yourself.
 
 ### 2. Install the plugin
 
 Install from npm:
 
 ```sh
-dsh plugin --profile web add dsh-computer-use-archlinux
+dsh plugin --profile web add dsh-linux-computer-use
 ```
 
 Or download the release tarball and install it from the directory that contains it:
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.9.0/dsh-computer-use-archlinux-0.9.0.tgz
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.9.0.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.0/dsh-linux-computer-use-0.10.0.tgz
+dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.0.tgz"
 ```
 
 You can also install it from [dsh-market](https://github.com/dsh-market/dsh-market): open **Plugins → Discover** and search for `dsh-Linux-Computer-Use`. To build the tarball from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.
 
-> The package name stays `dsh-computer-use-archlinux` for compatibility with existing DSH profiles; the plugin supports all Linux desktops, not only Arch.
+> The npm package is `dsh-linux-computer-use` (renamed from `dsh-computer-use-archlinux` in v0.10.0). The plugin supports all Linux desktops, not only Arch.
 
 ### 3. Restart and configure
 

@@ -5,7 +5,7 @@ import { Config } from '../src/index.ts'
 import { dataDirectory, managedPython, probeScript, resolvePython, WAYLAND_REQUIREMENT } from '../src/python.ts'
 
 const env = { HOME: '/home/fixture' }
-const directory = '/home/fixture/.local/share/dsh-computer-use-archlinux'
+const directory = '/home/fixture/.local/share/dsh-linux-computer-use'
 const managed = `${directory}/venv/bin/python`
 
 /** Records every argv and answers per predicate, standing in for the managed subprocess runtime. */
@@ -23,7 +23,7 @@ it('derives the managed environment from XDG_DATA_HOME and probes only the requi
   expect(dataDirectory(Config({}), env)).toBe(directory)
   expect(dataDirectory(Config({ dataDir: '/srv/niri' }), env)).toBe('/srv/niri')
   expect(managedPython('/srv/niri')).toBe('/srv/niri/venv/bin/python')
-  expect(dataDirectory(Config({}), { XDG_DATA_HOME: '/xdg' })).toBe('/xdg/dsh-computer-use-archlinux')
+  expect(dataDirectory(Config({}), { XDG_DATA_HOME: '/xdg' })).toBe('/xdg/dsh-linux-computer-use')
   expect(probeScript(true)).toContain('Atspi')
   expect(probeScript(false)).toBe('import wayland')
 })

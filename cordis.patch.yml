@@ -2,6 +2,6 @@
     - id: computer-use
       name: '@deepseek-ai/dsh-computer-use'
     - id: computer-use-archlinux
-      name: dsh-computer-use-archlinux
+      name: dsh-linux-computer-use
       config:
         readOnly: true

@@ -2,6 +2,11 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.10.0
+
+- npm 包名改为 `dsh-linux-computer-use`（原 `dsh-computer-use-archlinux`）。
+- 更新 locale `meta.title` 显示名为 `Linux Computer Use`，描述补充官方 DSH cua provider 与实时桌面会话。
+
 ## 0.9.0
 
 - 新增 Linux Skydive-style runtime：`computer_session_start`、`computer_session_frame`、`computer_session_action`、`computer_session_stop`。

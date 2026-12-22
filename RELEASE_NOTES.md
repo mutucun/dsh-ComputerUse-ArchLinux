@@ -1,3 +1,15 @@
+# v0.10.0
+
+npm 包名改为 `dsh-linux-computer-use`，并更新插件显示名为 `Linux Computer Use`。
+
+## 变化
+
+- `.npm` 包名：`dsh-computer-use-archlinux` → `dsh-linux-computer-use`（旧包停止更新，留在 0.9.0）。
+- `cordis.patch.yml` bundle 名、默认数据目录、文档和 release 文件名同步改名。
+- locale 显示名：`Linux 桌面操控` → `Linux Computer Use`；描述补充官方 DSH cua provider 与实时桌面会话。
+
+---
+
 # v0.9.0
 
 新增 Linux Skydive-style 实时桌面会话。

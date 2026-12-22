@@ -13,7 +13,7 @@ These settings belong to the `computer-use-archlinux` Cordis entry. `readOnly` c
 | `xdotoolCommand` / `xpropCommand` / `xrandrCommand` / `importCommand` | `xdotool` / `xprop` / `xrandr` / `import` | X11 inventory, input and capture commands |
 | `pythonCommand` | `auto` | `auto` tries the managed environment, then `python3`, then provisions once. Any other value is used as written and must already import the helper dependencies |
 | `autoProvision` | `true` | Allow `auto` to create the managed virtual environment and install `python-wayland==1.0.0` |
-| `dataDir` | `$XDG_DATA_HOME/dsh-computer-use-archlinux` | Directory holding `venv/`; falls back to `~/.local/share` |
+| `dataDir` | `$XDG_DATA_HOME/dsh-linux-computer-use` | Directory holding `venv/`; falls back to `~/.local/share` |
 | `pipIndexUrl` | unset | `--index-url` for the provisioning `pip install`, for a mirror |
 | `provisionTimeoutMs` | `180000` | Budget for creating the environment and installing the dependency |
 | `socketPath` | `NIRI_SOCKET` | Absolute niri IPC socket path |

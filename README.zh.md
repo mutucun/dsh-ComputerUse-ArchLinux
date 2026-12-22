@@ -44,26 +44,26 @@ sudo pacman -S --needed niri grim wtype python-gobject at-spi2-core
 
 X11 需要 `xdotool`、ImageMagick 的 `import` 和 `xrandr`。GNOME、KDE 及没有 wlroots 专用输入协议的 Wayland 桌面使用 `xdg-desktop-portal`、PipeWire、GStreamer 和 `python-gobject`，首次选择屏幕或输入设备时会显示系统授权对话框。
 
-`python-gobject` 和 `at-spi2-core` 供无障碍工具使用；只要截图和坐标输入时可跳过，并设 `accessibility: false`。后端还需要 `python-wayland`，Arch 没有这个包，系统 `pip` 又被 PEP 668 拦住。首次启动时插件会在 `~/.local/share/dsh-computer-use-archlinux/venv` 自建虚拟环境、从 PyPI 安装 `python-wayland==1.0.0`，之后直接复用，因此**首次启动需要联网**。可用 `pipIndexUrl` 换镜像，或用 `autoProvision: false` 自行管理环境。
+`python-gobject` 和 `at-spi2-core` 供无障碍工具使用；只要截图和坐标输入时可跳过，并设 `accessibility: false`。后端还需要 `python-wayland`，Arch 没有这个包，系统 `pip` 又被 PEP 668 拦住。首次启动时插件会在 `~/.local/share/dsh-linux-computer-use/venv` 自建虚拟环境、从 PyPI 安装 `python-wayland==1.0.0`，之后直接复用，因此**首次启动需要联网**。可用 `pipIndexUrl` 换镜像，或用 `autoProvision: false` 自行管理环境。
 
 ### 2. 安装插件
 
 从 npm 安装：
 
 ```sh
-dsh plugin --profile web add dsh-computer-use-archlinux
+dsh plugin --profile web add dsh-linux-computer-use
 ```
 
 或下载 Release 附件后，在安装包所在目录执行：
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.9.0/dsh-computer-use-archlinux-0.9.0.tgz
-dsh plugin --profile web add "$PWD/dsh-computer-use-archlinux-0.9.0.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.0/dsh-linux-computer-use-0.10.0.tgz
+dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.0.tgz"
 ```
 
 也可以在 [dsh-market](https://github.com/dsh-market/dsh-market) 中打开 **Plugins → Discover**，搜索 `dsh-Linux-Computer-Use` 安装。从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。
 
-> 包名保留 `dsh-computer-use-archlinux` 是为了兼容已有 DSH profile；插件支持所有 Linux 桌面，不只限于 Arch。
+> npm 包名是 `dsh-linux-computer-use`（v0.10.0 从 `dsh-computer-use-archlinux` 改名）。插件支持所有 Linux 桌面，不只限于 Arch。
 
 ### 3. 重启与配置
 
@@ -132,7 +132,7 @@ v0.9 新增类似 Skydive 的 Linux runtime：`computer_session_start`、`comput
 
 输入要求使用当前前台窗口的新截图。截图返回的 `snapshotId` 只允许一次输入，坐标以 DSH 返回的图片为准。整屏截图可能包含其他窗口，整屏上的坐标也可以点到它们。AT-SPI 的可用性取决于应用。完整参数见[配置参考](docs/configuration.md)。
 
-关闭输入可改回 `readOnly: true`。卸载组合包可执行 `dsh plugin --profile web remove dsh-computer-use-archlinux`。
+关闭输入可改回 `readOnly: true`。卸载组合包可执行 `dsh plugin --profile web remove dsh-linux-computer-use`。
 
 ## 支持范围与署名
 

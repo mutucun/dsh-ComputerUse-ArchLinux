@@ -27,7 +27,7 @@
   <circle cx="760" cy="140" r="7" fill="#F87171"/><circle cx="784" cy="140" r="7" fill="#FBBF24"/><circle cx="808" cy="140" r="7" fill="#34D399"/>
   <text x="969" y="147" text-anchor="middle" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="18" fill="#64748B">dsh — plugin</text>
   <text x="758" y="210" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="19" fill="#7DD3FC">$ dsh plugin --profile web add</text>
-  <text x="758" y="240" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="19" fill="#E2E8F0">  dsh-computer-use-archlinux</text>
+  <text x="758" y="240" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="19" fill="#E2E8F0">  dsh-linux-computer-use</text>
   <text x="758" y="296" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="19" fill="#34D399">✓ niri · Sway · Hyprland</text>
   <text x="758" y="332" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="19" fill="#34D399">✓ generic Wayland · X11</text>
   <text x="758" y="368" font-family="'JetBrains Mono','Noto Sans Mono',monospace" font-size="19" fill="#34D399">✓ xdg-desktop-portal consent</text>

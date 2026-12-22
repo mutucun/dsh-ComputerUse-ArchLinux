@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Linux 桌面操控",
-    "description": "让 DeepSeek Harness 观察和操作 Linux 桌面：截图、鼠标键盘、AT-SPI 控件动作，支持 niri、Sway、Hyprland、通用 Wayland、X11 和桌面门户，默认只读。"
+    "title": "Linux Computer Use",
+    "description": "让 DeepSeek Harness 观察和操作 Linux 桌面：原生支持 niri、Sway、Hyprland，兼容通用 Wayland、X11 与 xdg-desktop-portal，支持官方 DSH cua provider、AT-SPI 控件动作与实时桌面会话。默认只读。"
   }
 }

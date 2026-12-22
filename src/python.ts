@@ -19,7 +19,7 @@ type Check = { ok: true } | { ok: false; reason: string }
 export function dataDirectory(config: Config, env: { XDG_DATA_HOME?: string | undefined; HOME?: string | undefined }): string {
   if (config.dataDir) return config.dataDir
   const base = env.XDG_DATA_HOME || join(env.HOME || homedir(), '.local', 'share')
-  return join(base, 'dsh-computer-use-archlinux')
+  return join(base, 'dsh-linux-computer-use')
 }
 
 /** Interpreter path inside the managed virtual environment. */

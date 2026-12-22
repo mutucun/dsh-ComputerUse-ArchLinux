@@ -138,5 +138,5 @@ Sway 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-
 niri msg --json version
 niri msg --json outputs | jq 'map_values(.logical)'
 printf '%s\n' '{"operation":"probe","accessibility":true}' |
-  ${XDG_DATA_HOME:-$HOME/.local/share}/dsh-computer-use-archlinux/venv/bin/python helper/desktop.py
+  ${XDG_DATA_HOME:-$HOME/.local/share}/dsh-linux-computer-use/venv/bin/python helper/desktop.py
 ```

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Linux desktop computer use",
-    "description": "Observe and control a Linux desktop through niri, Sway, Hyprland, generic Wayland, X11 or xdg-desktop-portal, with AT-SPI actions. Read-only by default."
+    "title": "Linux Computer Use",
+    "description": "Observe and control a Linux desktop through niri, Sway, Hyprland, generic Wayland, X11 or xdg-desktop-portal, with the official DSH cua provider, AT-SPI actions and live desktop sessions. Read-only by default."
   }
 }
