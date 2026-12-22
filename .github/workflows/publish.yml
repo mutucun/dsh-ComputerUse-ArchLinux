@@ -35,3 +35,5 @@ jobs:
       - run: npm --version
       - if: github.event_name == 'push' || inputs.publish == true
         run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
