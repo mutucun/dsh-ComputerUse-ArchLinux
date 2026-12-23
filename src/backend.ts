@@ -10,20 +10,14 @@ import { allowedWindows, type WindowRequest } from './windows.ts'
 import type { Desktop } from './desktop.ts'
 import { targetId } from './windows/generic.ts'
 import { LiveSessionManager } from './live-session.ts'
+import { Input } from './input.ts'
+export { Input } from './input.ts'
 
 /** Opaque, activation-local observation capability. */
 export const SnapshotId = z.string().uuid().brand<'NiriSnapshotId'>()
 /** An AT-SPI node is re-resolved and matched before activation. */
 export const AccessibleNode = z.object({ path: z.array(z.number().int().nonnegative()).max(32), name: z.string(), role: z.string(), actions: z.array(z.string()) })
 const Tree = z.object({ nodes: z.array(AccessibleNode), truncated: z.boolean() })
-/** One validated input operation; no raw shell or compositor command is accepted. */
-export const Input = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text'), text: z.string().min(1) }),
-  z.object({ kind: z.literal('key'), key: z.string().regex(/^[A-Za-z0-9_]+$/u).max(64), modifiers: z.array(z.enum(['ctrl', 'alt', 'shift', 'logo', 'altgr'])).max(5).default([]) }),
-  ...(['move', 'click', 'drag', 'scroll'] as const).map(kind => z.object({ kind: z.literal(kind), x: z.number().finite(), y: z.number().finite(),
-    button: z.enum(['left', 'right', 'middle']).default('left'), toX: z.number().finite().optional(), toY: z.number().finite().optional(),
-    axis: z.enum(['vertical', 'horizontal']).default('vertical'), amount: z.number().min(-1000).max(1000).optional() })),
-])
 const AccessibleIdentity = z.object({ pid: z.number().int().positive(), title: z.string().min(1) })
 const AccessibleList = z.object({ targets: z.array(AccessibleIdentity) })
 type SemanticTarget = { id: number; pid: number; title: string; fingerprint?: string }

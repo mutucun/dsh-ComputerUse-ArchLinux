@@ -1,3 +1,14 @@
+# v0.10.1
+
+修复 v0.10.0 更新后 `dsh web` 启动失败的 ESM 循环依赖。
+
+## 修复
+
+- 将 `Input` 输入 schema 抽到 `src/input.ts`，解除 `backend.ts` ↔ `live-session.ts` 的循环导入和顶层 TDZ 求值。
+- 新增 `tests/module-load.spec.ts`，用 Node 直接加载构建产物验证。
+
+---
+
 # v0.10.0
 
 npm 包名改为 `dsh-linux-computer-use`，并更新插件显示名为 `Linux Computer Use`。

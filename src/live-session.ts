@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
-import { Input, type DesktopBackend } from './backend.ts'
+import type { DesktopBackend } from './backend.ts'
+import { Input } from './input.ts'
 
 export const LiveSessionId = z.string().uuid().brand<'LinuxLiveSessionId'>()
 export const LiveFrameId = z.string().uuid().brand<'LinuxLiveFrameId'>()

@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-linux-computer-use
 或下载 Release 附件后，在安装包所在目录执行：
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.0/dsh-linux-computer-use-0.10.0.tgz
-dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.0.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.1/dsh-linux-computer-use-0.10.1.tgz
+dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.1.tgz"
 ```
 
 也可以在 [dsh-market](https://github.com/dsh-market/dsh-market) 中打开 **Plugins → Discover**，搜索 `dsh-Linux-Computer-Use` 安装。从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。

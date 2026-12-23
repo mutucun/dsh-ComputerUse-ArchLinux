@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-linux-computer-use
 Or download the release tarball and install it from the directory that contains it:
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.0/dsh-linux-computer-use-0.10.0.tgz
-dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.0.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.1/dsh-linux-computer-use-0.10.1.tgz
+dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.1.tgz"
 ```
 
 You can also install it from [dsh-market](https://github.com/dsh-market/dsh-market): open **Plugins → Discover** and search for `dsh-Linux-Computer-Use`. To build the tarball from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.
