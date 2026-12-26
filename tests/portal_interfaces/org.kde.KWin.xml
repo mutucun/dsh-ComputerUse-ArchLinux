@@ -1,0 +1,1 @@
+<node><interface name="org.kde.KWin"><method name="supportInformation"><arg type="s" direction="out"/></method></interface></node>

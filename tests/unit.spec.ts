@@ -1,8 +1,10 @@
 /** Pure geometry, environment parsing, schema validation and deterministic queue lifetime tests. */
 import { expect, it } from 'vitest'
+import { z } from 'zod'
 import { frameFor, mapPoint, Window, type DesktopState } from '../src/state.ts'
 import { DesktopQueue } from '../src/commands.ts'
 import { Input } from '../src/backend.ts'
+import { SCROLL_UNITS_PER_LINE, scrollSteps } from '../src/input.ts'
 import { sessionEnvironment, Config } from '../src/index.ts'
 
 function desktop(): DesktopState {
@@ -57,6 +59,12 @@ it('keeps session selection explicit and accepts literal non-shell input', () =>
   expect(Input.parse({ kind: 'text', text: '$(touch /tmp/not-run)' }).kind).toBe('text')
   expect(Input.safeParse({ kind: 'key', key: '-k Return' }).success).toBe(false)
   expect(Input.safeParse({ kind: 'quit' }).success).toBe(false)
+})
+
+it('defines scroll amounts in scroll pixels and converts them to wheel steps', () => {
+  expect(SCROLL_UNITS_PER_LINE).toBe(100)
+  expect([0, 49, 100, 150, -250, 1000].map(scrollSteps)).toEqual([0, 1, 1, 2, -3, 10])
+  expect(JSON.stringify(z.toJSONSchema(Input, { target: 'draft-7', io: 'input' }))).toContain('100 units = one wheel line')
 })
 
 it('serializes calls, rejects overflow, cancels queued work and joins active teardown', async () => {

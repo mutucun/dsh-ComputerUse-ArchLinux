@@ -2,6 +2,10 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.11.1
+
+- 采纳 PR #1 的滚动修复：Portal `NotifyPointerAxisDiscrete` 离散滚轮、KWin 6.8.80 前后步数补偿、`Input.amount` 统一 scroll pixels（100 = 一行）、CUA `deltaLines` 方向/轴修正、X11 步数换算。
+
 ## 0.11.0
 
 - 新增 `FrameStream` 单飞持续帧流：最新帧、`droppedFrames` 背压计数、`pause()/resume()` 避免自动刷新与动作批次争用 snapshot。

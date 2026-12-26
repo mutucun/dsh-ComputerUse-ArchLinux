@@ -96,6 +96,24 @@ it('converts relative coordinates and official modifier names for Linux input', 
   channel.close()
 })
 
+it('maps CUA scroll lines to signed scroll pixels', async () => {
+  const { backend, calls } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
+  const app = await reply(channel, { method: 'getApp', params: { selector: 'linux-app:b3JnLnRlc3QuRWRpdG9y' } })
+  const appHandle = app.result.appHandle
+  const scroll = (params: object) => reply(channel, {
+    method: 'scroll', params: { appHandle, windowId: 'linux-window:7', x: 100, y: 200, ...params },
+  })
+  const input = () => calls.filter(call => Array.isArray(call) && call[0] === 'input').at(-1) as any[]
+  await scroll({ deltaLinesX: 0, deltaLinesY: 2 })
+  expect(input()[2]).toMatchObject({ kind: 'scroll', x: 100, y: 200, amount: -200, axis: 'vertical' })
+  await scroll({ deltaLinesX: -3, deltaLinesY: 0 })
+  expect(input()[2]).toMatchObject({ kind: 'scroll', amount: 300, axis: 'horizontal' })
+  await scroll({ deltaLinesX: 1, deltaLinesY: -2 })
+  expect(input()[2]).toMatchObject({ kind: 'scroll', amount: 200, axis: 'vertical' })
+  channel.close()
+})
+
 it('returns structured errors instead of dropping an official CUA request', async () => {
   const { backend } = fakeBackend()
   const channel = createLinuxCuaChannel({ backend, config: {} as any })

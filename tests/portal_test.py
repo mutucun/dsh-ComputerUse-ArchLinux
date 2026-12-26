@@ -1,4 +1,5 @@
 """Exercise the JSON protocol on a private bus, never the desktop session bus."""
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ SC = 'org.freedesktop.portal.ScreenCast'
 RD = 'org.freedesktop.portal.RemoteDesktop'
 SESSION = 'org.freedesktop.portal.Session'
 REQUEST = 'org.freedesktop.portal.Request'
+KWIN = 'org.kde.KWin'
 HELPER = Path(__file__).resolve().parents[1] / 'helper'
 V = GLib.Variant
 SYNTHETIC = '''
@@ -57,6 +59,9 @@ class PortalTests(unittest.TestCase):
         cls.connection.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
                                  'org.freedesktop.DBus', 'RequestName', V('(su)', (DESKTOP, 0)),
                                  None, Gio.DBusCallFlags.NONE, 1000, None)
+        cls.connection.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                                 'org.freedesktop.DBus', 'RequestName', V('(su)', (KWIN, 0)),
+                                 None, Gio.DBusCallFlags.NONE, 1000, None)
         loop = GLib.MainLoop()
         worker = threading.Thread(target=loop.run)
         worker.start()
@@ -69,6 +74,7 @@ class PortalTests(unittest.TestCase):
         self.granted = 3
         self.deny = None
         self.fail_on = None
+        self.kwin_info = 'KWin version: 6.9.0\n'
         self.pending = False
         self.waiting = threading.Event()
         self.closed = threading.Event()
@@ -81,15 +87,17 @@ class PortalTests(unittest.TestCase):
             registration = self.connection.register_object(ROOT, interface(name), self.method, self.prop, None)
             self.registrations[name] = registration
             self.addCleanup(self.unregister, name)
+        registration = self.connection.register_object('/KWin', interface(KWIN), self.method, None, None)
+        self.addCleanup(self.connection.unregister_object, registration)
 
     def unregister(self, name):
         if name in self.registrations:
             self.connection.unregister_object(self.registrations.pop(name))
 
-    def launch(self, *args):
+    def launch(self, *args, env=None):
         self.proc = subprocess.Popen(
             [sys.executable, '-B', *args], cwd=HELPER,
-            env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.bus.get_bus_address()),
+            env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.bus.get_bus_address(), **(env or {})),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(self.finish)
 
@@ -112,6 +120,9 @@ class PortalTests(unittest.TestCase):
         self.methods.append((name, method, values))
         if name == SESSION and method == 'Close':
             self.closed.set()
+        if name == KWIN and method == 'supportInformation':
+            invocation.return_value(V('(s)', (self.kwin_info,)))
+            return
         if self.stop_on_press and method == 'NotifyKeyboardKeysym' and values[-1] == 1:
             self.proc.terminate()
         if self.eof_on_press and method == 'NotifyKeyboardKeysym' and values[-1] == 1:
@@ -232,12 +243,40 @@ class PortalTests(unittest.TestCase):
             (RD, 'NotifyPointerButton', (self.session, {}, 273, 1)),
             (RD, 'NotifyPointerButton', (self.session, {}, 273, 0))])
         self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, axis='horizontal', amount=-2.5)['ok'])
-        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxis', (self.session, {'finish': True}, -2.5, 0)))
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 1, -1)))
+        self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, amount=300)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 0, 3)))
+        self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, amount=0)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerMotionAbsolute', (self.session, {}, 17, 1.0, 2.0)))
+        self.fail_on = ('NotifyPointerAxisDiscrete', (0, 3))
+        self.assertFalse(self.call('pointer', kind='scroll', x=1, y=2, amount=300)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 0, 3)))
         self.fail_on = ('NotifyPointerMotionAbsolute', (17, 55, 66))
         self.assertFalse(self.call('pointer', kind='drag', x=1, y=2, toX=55, toY=66)['ok'])
         self.assertEqual(self.methods[-1], (RD, 'NotifyPointerButton', (self.session, {}, 272, 0)))
         self.assertEqual(self.call('close'), dict(ok=True, result=dict(closed=True)))
         self.assertEqual(self.methods[-1], (SESSION, 'Close', ()))
+
+    def test_scroll_compensates_kwin_fake_input_scale(self):
+        self.kwin_info = 'KWin version: 6.8.4\nQt version: 6.8.4\n'
+        self.launch('-c', SYNTHETIC, env={'XDG_CURRENT_DESKTOP': 'KDE'})
+        self.assertEqual(self.call('open', input=True), dict(ok=True, result=dict(
+            width=160, height=120, pointer=True, keyboard=True)))
+        self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, amount=100)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 0, 10)))
+        self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, amount=-300)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 0, -30)))
+        self.assertIn((KWIN, 'supportInformation', ()), self.methods)
+
+    def test_scroll_uses_one_step_per_line_with_kwin_libei(self):
+        self.kwin_info = 'KWin version: 6.9.0\n'
+        self.launch('-c', SYNTHETIC, env={'XDG_CURRENT_DESKTOP': 'KDE'})
+        self.assertEqual(self.call('open', input=True), dict(ok=True, result=dict(
+            width=160, height=120, pointer=True, keyboard=True)))
+        self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, amount=100)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 0, 1)))
+        self.assertTrue(self.call('pointer', kind='scroll', x=1, y=2, amount=-300)['ok'])
+        self.assertEqual(self.methods[-1], (RD, 'NotifyPointerAxisDiscrete', (self.session, {}, 0, -3)))
 
     def test_keyboard_without_logical_size_and_failed_chord_releases(self):
         del self.info['size']
@@ -341,3 +380,38 @@ class PortalTests(unittest.TestCase):
             self.assertNotEqual(first, capture('next.png'), 'stale video frame')
         self.assertTrue(self.closed.wait(2), 'no Session.Close after stream ended')
         self.assertFalse(self.call('status')['result']['active'])
+
+
+class ScrollStepTests(unittest.TestCase):
+    def test_scroll_units_round_to_discrete_wheel_steps(self):
+        spec = importlib.util.spec_from_file_location('portal_helper', HELPER / 'portal.py')
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        expected = {0: 0, 1: 1, 49: 1, 50: 1, 100: 1, 149: 1, 150: 2, 250: 3, 300: 3,
+                    -300: -3, 1000: 10, -1000: -10}
+        legacy = {0: 0, 1: 10, 49: 10, 100: 10, 149: 10, 150: 20, 250: 30, -300: -30, 1000: 100}
+        for amount, steps in expected.items():
+            with self.subTest(amount=amount):
+                self.assertEqual(helper.scroll_steps(amount), steps)
+        for amount, steps in legacy.items():
+            with self.subTest(amount=amount, legacy=True):
+                self.assertEqual(helper.scroll_steps(amount, True), steps)
+
+    def test_kwin_version_selects_legacy_scale(self):
+        spec = importlib.util.spec_from_file_location('portal_helper', HELPER / 'portal.py')
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        versions = {
+            'KWin version: 6.8.4\nQt version: 6.8.4\n': (6, 8, 4),
+            'KWin version: 6.8.4-git\n': (6, 8, 4),
+            'KWin version: 6.9.0\n': (6, 9, 0),
+            'KWin version: six.eight\n': None,
+            'nothing here\n': None,
+        }
+        for info, version in versions.items():
+            with self.subTest(info=info):
+                self.assertEqual(helper.kwin_version(info), version)
+        self.assertTrue(helper.kwin_legacy_portal((6, 8, 4)))
+        self.assertFalse(helper.kwin_legacy_portal((6, 8, 80)))
+        self.assertFalse(helper.kwin_legacy_portal((6, 9, 0)))
+        self.assertFalse(helper.kwin_legacy_portal(None))
