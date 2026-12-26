@@ -1,3 +1,9 @@
+# v0.10.2
+
+切换到 npm Trusted Publishing（OIDC）发布，验证新的 Trusted Publisher 连接；无功能变化。
+
+---
+
 # v0.10.1
 
 修复 v0.10.0 更新后 `dsh web` 启动失败的 ESM 循环依赖。

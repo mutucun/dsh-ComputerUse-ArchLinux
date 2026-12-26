@@ -6,4 +6,10 @@ GitHub 仓库为 `mutucun/dsh-Linux-Computer-Use`，npm 包名自 v0.10.0 起为
 2. 公开仓库与 `dsh-plugin` topic 已就绪。新版本先改 `package.json` 的 `version`、`RELEASE_NOTES.md` 与[市场条目](market/mutucun__dsh-Linux-Computer-Use.yml)里的固定 `url/name/tarball`，再打包、打 tag、上传附件，并从一个干净的 DSH profile 安装该 Release 附件确认可加载。
 3. 项目已在 `awesome-dsh-plugin/awesome-dsh-plugin` 收录（`data/plugins/mutucun__dsh-Linux-Computer-Use.yml`）。发版后提 PR 把 `tarball` 更新到新版本，并按需同步 `icon`。仓库重命名后，条目内容使用 `mutucun/dsh-Linux-Computer-Use`，安装包名自 v0.10.0 起为 `dsh-linux-computer-use`。 [收录指南](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
 
-后续发行更新安装包版本、DSH 兼容性和验证记录，然后同步市场条目的固定版本链接。推送 `v*` 标签会触发 `.github/workflows/publish.yml`，自动测试并发布到 npm；GitHub Release 附件同时保留。发布步骤通过 `NPM_TOKEN` repository secret（npm granular access token）认证，因此不需要 npm 交互式验证码；配置好 Trusted Publisher 后可删除该 secret 和对应的 `NODE_AUTH_TOKEN` env 行，改回纯 OIDC。
+## 使用 npm Trusted Publishing
+
+在 [npm 包设置](https://www.npmjs.com/package/dsh-linux-computer-use/access) 中为 `dsh-linux-computer-use` 配置 GitHub Actions。所有者填 `mutucun`，仓库填 `dsh-Linux-Computer-Use`，工作流文件名填 `publish.yml`，Environment 留空，允许 `npm publish`。保存并刷新页面，核对仓库、文件名和权限。只有维护者本人需要完成这次设备验证。
+
+推送 `v*` 标签会触发 [发布工作流](../.github/workflows/publish.yml)。GitHub 托管的运行器通过 `id-token: write` 获取 OIDC 身份，使用 npm CLI 11.5.1 或更高版本直接发布。工作流不读取 `NPM_TOKEN`。手动运行时保持 `publish=false` 可检查构建和测试，该模式不会验证 npm 发布授权。
+
+下一个新版本发布后，核对工作流结果和 `npm view dsh-linux-computer-use@版本号 version dist.attestations --registry=https://registry.npmjs.org/`。若发布失败，先核对 npm 上的实际版本、受信仓库大小写、工作流名及权限，确认该版本尚未上线后才重跑。保留 GitHub Release 附件，并同步市场条目的固定版本链接。

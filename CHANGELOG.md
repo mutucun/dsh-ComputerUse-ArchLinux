@@ -2,6 +2,10 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.10.2
+
+- 切换到 npm Trusted Publishing（OIDC）发布，移除 `NPM_TOKEN` 认证；用于验证新的 Trusted Publisher 连接，无功能变化。
+
 ## 0.10.1
 
 - 修复 ESM 循环依赖：`live-session.ts` 顶层读取 `Input` 导致 dsh 启动时出现 TDZ 错误。将 `Input` schema 移到 `src/input.ts`，`backend.ts` 重新导出；新增 `tests/module-load.spec.ts` 回归测试。
