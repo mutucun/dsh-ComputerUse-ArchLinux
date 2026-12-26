@@ -28,6 +28,45 @@ REQUEST = 'org.freedesktop.portal.Request'
 KEYBOARD, POINTER = 1, 2
 MODIFIERS = {'ctrl': 'Control_L', 'shift': 'Shift_L', 'alt': 'Alt_L',
              'logo': 'Super_L', 'altgr': 'ISO_Level3_Shift'}
+SCROLL_UNITS_PER_LINE = 100
+# xdg-desktop-portal-kde 6.8 and older translates each discrete step into one
+# fake-input wheel-axis unit, where ten units make one wheel click. KWin 6.8.80+
+# uses libei, where one discrete step is one wheel click.
+# RustDesk PR #17295 applies the same KWin version check for its portal scroll.
+KWIN_LEGACY_STEPS_PER_LINE = 10
+KWIN_LIBEI_VERSION = (6, 8, 80)
+
+
+def kwin_version(support_information):
+    """Extract the KWin version from `org.kde.KWin.supportInformation`, if present."""
+    for line in support_information.splitlines():
+        key, separator, value = line.partition(':')
+        if not separator or key.strip() != 'KWin version':
+            continue
+        parts = value.strip().split('.')
+        if len(parts) < 2:
+            return None
+        try:
+            major, minor = int(parts[0]), int(parts[1])
+        except ValueError:
+            return None
+        match = re.match(r'\d+', parts[2]) if len(parts) > 2 else None
+        return (major, minor, int(match.group()) if match else 0)
+    return None
+
+
+def kwin_legacy_portal(version):
+    """Whether KWin's fake-input portal backend needs ten discrete steps per wheel line."""
+    return version is not None and version < KWIN_LIBEI_VERSION
+
+
+def scroll_steps(amount, legacy_kwin=False):
+    """Translate scroll pixels (100 per wheel line) into signed discrete wheel steps."""
+    if amount == 0:
+        return 0
+    lines = max(1, int(abs(amount) / SCROLL_UNITS_PER_LINE + 0.5))
+    steps = lines * (KWIN_LEGACY_STEPS_PER_LINE if legacy_kwin else 1)
+    return -steps if amount < 0 else steps
 
 
 def pipewire_source(fd, node, serial):
@@ -77,6 +116,7 @@ class Portal:
         self.pipeline = self.fd = None
         self.stream_error = None
         self.revoked = False
+        self.kwin_legacy = None
 
     def connect(self):
         if GI_ERROR:
@@ -151,6 +191,19 @@ class Portal:
         return dict(screencast=bool(screen.get('AvailableSourceTypes', 0) & 1),
                     remoteDesktop='AvailableDeviceTypes' in remote,
                     pointer=bool(devices & POINTER), keyboard=bool(devices & KEYBOARD))
+
+    def kwin_legacy_scale(self):
+        """Whether KWin's fake-input portal needs ten discrete steps per wheel line."""
+        if self.kwin_legacy is None:
+            self.kwin_legacy = False
+            if 'KDE' in os.environ.get('XDG_CURRENT_DESKTOP', '').split(':'):
+                try:
+                    reply = self.bus.call_sync('org.kde.KWin', '/KWin', 'org.kde.KWin', 'supportInformation',
+                                               None, GLib.VariantType.new('(s)'), Gio.DBusCallFlags.NONE, 1000, None)
+                    self.kwin_legacy = kwin_legacy_portal(kwin_version(reply.unpack()[0]))
+                except GLib.Error:
+                    self.kwin_legacy = False
+        return self.kwin_legacy
 
     def request(self, interface, method, *args, **options):
         # Subscribe before sending. Queue signals until call_sync supplies the
@@ -314,7 +367,7 @@ class Portal:
             if (type(amount) not in (int, float) or not -1000 <= amount <= 1000 or
                     axis not in ('horizontal', 'vertical')):
                 raise ValueError('Invalid scroll axis or amount')
-            dx, dy = (amount, 0) if axis == 'horizontal' else (0, amount)
+            steps = scroll_steps(amount, self.kwin_legacy_scale())
         elif kind != 'move':
             raise ValueError('Unknown pointer action')
 
@@ -329,7 +382,11 @@ class Portal:
         elif kind == 'scroll':
             self.check_disconnect()
             self.check()
-            self.call(RD, 'NotifyPointerAxis', V('(oa{sv}dd)', (self.session, {'finish': V('b', True)}, dx, dy)))
+            if steps:
+                # Wheel scrolling uses discrete steps. A single smooth NotifyPointerAxis
+                # event is meant for touchpad motion and did not scroll on GNOME 50/Mutter.
+                self.call(RD, 'NotifyPointerAxisDiscrete',
+                          V('(oa{sv}ui)', (self.session, {}, 1 if axis == 'horizontal' else 0, steps)))
 
     def send_keyboard(self, request):
         if not self.keyboard:

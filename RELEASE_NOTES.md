@@ -1,3 +1,14 @@
+# v0.11.1
+
+采纳 PR #1 的滚动修复并重新打包。
+
+- portal 使用 NotifyPointerAxisDiscrete
+- KWin 6.8.80 前后步数补偿
+- Input.amount 统一为 scroll pixels
+- CUA 方向/轴修正与 X11 换算
+
+---
+
 # v0.11.0
 
 持续帧流、会话限流和更多桌面验收。

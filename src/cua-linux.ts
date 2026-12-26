@@ -8,6 +8,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { NativeChannel, NativeClientConfig } from '@deepseek-ai/dsh-cua/native-client'
 import type { DesktopBackend } from './backend.ts'
 import type { Config } from './config.ts'
+import { SCROLL_UNITS_PER_LINE } from './input.ts'
 
 type LinuxCuaOptions = { backend: DesktopBackend; config: Config }
 type Request = { id: string; method: string; params: Record<string, any> }
@@ -33,6 +34,14 @@ function point(p: Record<string, any>, image: { width: number; height: number })
   const y = p.relative ? Math.round(Number(p.y) * image.height / 1000) : Number(p.y)
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Coordinates are not finite')
   return { x, y }
+}
+
+/** CUA deltas are wheel lines, positive towards content above or left; Input amounts are scroll pixels, positive down or right. */
+function scrollAction(p: Record<string, any>, image: { width: number; height: number }) {
+  const deltaX = Number(p.deltaLinesX ?? 0)
+  const deltaY = Number(p.deltaLinesY ?? 0)
+  const vertical = deltaY !== 0 || deltaX === 0
+  return { kind: 'scroll', ...point(p, image), amount: -(vertical ? deltaY : deltaX) * SCROLL_UNITS_PER_LINE, button: 'left', axis: vertical ? 'vertical' : 'horizontal' }
 }
 
 const appHandle = (appId: string) => `linux-app:${Buffer.from(appId).toString('base64url')}`
@@ -183,9 +192,9 @@ async function operation(request: Request, options: LinuxCuaOptions, owner: obje
     if (!target) throw new Error('Window not found')
     const cap = await backend.capture(target.id, owner, new AbortController().signal, 'window')
     const image = { width: cap.data.width, height: cap.data.height }
-    const action = request.method === 'click' ? { kind: 'click', ...point(p, image), button: p.mouseButton ?? 'left', axis: 'vertical' }
+    const action = request.method === 'scroll' ? scrollAction(p, image)
+      : request.method === 'click' ? { kind: 'click', ...point(p, image), button: p.mouseButton ?? 'left', axis: 'vertical' }
       : request.method === 'mouseMove' ? { kind: 'move', ...point(p, image), button: 'left', axis: 'vertical' }
-      : request.method === 'scroll' ? { kind: 'scroll', ...point(p, image), amount: Math.round((p.deltaLinesY || p.deltaLinesX || 0) * 100), button: 'left', axis: p.deltaLinesX ? 'horizontal' : 'vertical' }
       : { kind: 'drag', ...point({ ...p, x: p.fromX, y: p.fromY }, image), toX: point({ x: p.toX, y: p.toY, relative: p.relative }, image).x, toY: point({ x: p.toX, y: p.toY, relative: p.relative }, image).y, button: p.mouseButton ?? 'left', axis: 'vertical' }
     await backend.input(cap.data.snapshotId, action as any, owner, new AbortController().signal)
     return request.method === 'mouseMove'

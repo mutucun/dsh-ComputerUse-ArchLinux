@@ -119,7 +119,7 @@ Sway 的窗口层此前只有夹具测试。2026-12-09 用 `tests/fixtures/sway-
 
 ## 桌面门户
 
-`compositor: portal` 使用 xdg-desktop-portal ScreenCast/RemoteDesktop、PipeWire 和 GStreamer。`niri_capture` 对 `windowId: 0, area: output` 首次请求时显示系统授权，选择一个显示器后建立带 owner 的会话；只读配置只建立 ScreenCast，输入需要显式 `readOnly: false` 和系统授权。Portal 的私有 D-Bus 测试覆盖 probe、拒绝、授权、PipeWire 帧、PNG 大小限制、撤销、EOF、SIGTERM、空闲 EOS、组合键释放和缺少 GI 的 JSON 错误。GNOME/KDE 的真实系统授权窗口尚未由本机手动验收，标记为 ⏳。
+`compositor: portal` 使用 xdg-desktop-portal ScreenCast/RemoteDesktop、PipeWire 和 GStreamer。`niri_capture` 对 `windowId: 0, area: output` 首次请求时显示系统授权，选择一个显示器后建立带 owner 的会话；只读配置只建立 ScreenCast，输入需要显式 `readOnly: false` 和系统授权。Portal 的私有 D-Bus 测试覆盖 probe、拒绝、授权、PipeWire 帧、PNG 大小限制、撤销、EOF、SIGTERM、空闲 EOS、组合键释放、缺少 GI 的 JSON 错误、离散滚轮步数换算，以及 KWin 6.8/6.9 的缩放分支。GNOME 50.1（Mutter 50.1、xdg-desktop-portal-gnome 50.0）已实机验收系统授权窗口、指针、键盘和滚轮：单次光滑 `NotifyPointerAxis` 不产生滚动，`NotifyPointerAxisDiscrete` 的离散步数正常。KDE 的真实系统授权窗口尚未实机验收（⏳）；helper 按 KWin 版本对 6.8 及更早的 fake-input 后端每行补偿 10 步。
 
 ## 物理桌面手动验收
 

@@ -248,13 +248,31 @@ it('drives the pointer with XTest button numbers', async () => {
   const frame = frameFor(state, 52428803)
   await layer.pointer({ kind: 'click', button: 'right', axis: 'vertical', point: { x: 150, y: 260 } }, frame, signal)
   await layer.pointer({ kind: 'drag', button: 'left', axis: 'vertical', point: { x: 150, y: 260 }, target: { x: 200, y: 300 } }, frame, signal)
-  await layer.pointer({ kind: 'scroll', button: 'left', axis: 'vertical', amount: 2, point: { x: 150, y: 260 } }, frame, signal)
+  await layer.pointer({ kind: 'scroll', button: 'left', axis: 'vertical', amount: 200, point: { x: 150, y: 260 } }, frame, signal)
   const pointer = new Set(['mousemove', 'click', 'mousedown', 'mouseup'])
   const sent = commands.calls.filter(argv => pointer.has(argv[1] ?? ''))
   expect(sent.map(argv => argv.slice(1).join(' '))).toEqual([
     'mousemove --sync 150 260', 'click 3',
     'mousemove --sync 150 260', 'mousedown 1', 'mousemove --sync 200 300', 'mouseup 1',
     'mousemove --sync 150 260', 'click 5', 'click 5',
+  ])
+})
+
+it('converts scroll pixels into X11 wheel clicks', async () => {
+  const { commands, layer } = desktop()
+  const signal = new AbortController().signal
+  const frame = frameFor(await layer.state(signal), 52428803)
+  commands.calls.length = 0
+  await layer.pointer({ kind: 'scroll', button: 'left', axis: 'vertical', amount: 250, point: { x: 150, y: 260 } }, frame, signal)
+  await layer.pointer({ kind: 'scroll', button: 'left', axis: 'vertical', amount: -49, point: { x: 150, y: 260 } }, frame, signal)
+  await layer.pointer({ kind: 'scroll', button: 'left', axis: 'horizontal', amount: 100, point: { x: 150, y: 260 } }, frame, signal)
+  await layer.pointer({ kind: 'scroll', button: 'left', axis: 'vertical', amount: 0, point: { x: 150, y: 260 } }, frame, signal)
+  const sent = commands.calls.filter(argv => ['mousemove', 'click', 'mousedown', 'mouseup'].includes(argv[1] ?? ''))
+  expect(sent.map(argv => argv.slice(1).join(' '))).toEqual([
+    'mousemove --sync 150 260', 'click 5', 'click 5', 'click 5',
+    'mousemove --sync 150 260', 'click 4',
+    'mousemove --sync 150 260', 'click 7',
+    'mousemove --sync 150 260',
   ])
 })
 

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { Commands } from '../commands.ts'
 import type { Config } from '../config.ts'
 import type { Desktop, PointerEvent } from '../desktop.ts'
+import { scrollSteps } from '../input.ts'
 import type { DesktopState, Frame } from '../state.ts'
 import type { WindowRequest } from '../windows.ts'
 
@@ -291,7 +292,7 @@ export class X11Desktop implements Desktop {
     if (event.kind === 'scroll') {
       const amount = event.amount ?? 0
       const button = event.axis === 'horizontal' ? (amount > 0 ? 7 : 6) : (amount > 0 ? 5 : 4)
-      for (let step = 0; step < Math.min(Math.abs(Math.round(amount)), 20); step++) {
+      for (let step = 0; step < Math.min(Math.abs(scrollSteps(amount)), 20); step++) {
         await this.run([this.config.xdotoolCommand, 'click', String(button)], signal)
       }
     }
