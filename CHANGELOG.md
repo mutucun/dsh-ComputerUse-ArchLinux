@@ -2,6 +2,14 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.11.0
+
+- 新增 `FrameStream` 单飞持续帧流：最新帧、`droppedFrames` 背压计数、`pause()/resume()` 避免自动刷新与动作批次争用 snapshot。
+- 会话限流：总 session、每 Agent session、每分钟 start 与 action 批次。
+- 可靠性回归：多显示器缩放/旋转坐标、窗口移动后旧快照失效、帧 token 过期拒绝。
+- 共享验收脚本 `sway-acceptance.mjs` 增加 computer_session_* 全流程，覆盖 Sway / Hyprland / X11。
+- 新增 `docs/skydive-host.md`：语音输入、连续 Agent loop、Web UI 标注的宿主集成边界。
+
 ## 0.10.2
 
 - 切换到 npm Trusted Publishing（OIDC）发布，移除 `NPM_TOKEN` 认证；用于验证新的 Trusted Publisher 连接，无功能变化。

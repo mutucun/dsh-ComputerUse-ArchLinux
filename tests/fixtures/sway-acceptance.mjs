@@ -4,7 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const root = process.env.SWAY_ACCEPTANCE_ROOT
-const expected = ['niri_observe', 'niri_capture', 'niri_window', 'niri_input', 'niri_accessibility', 'niri_activate']
+const expected = ['niri_observe', 'niri_capture', 'niri_window', 'niri_input', 'niri_accessibility', 'niri_activate',
+  'computer_session_start', 'computer_session_frame', 'computer_session_action', 'computer_session_stop']
 const readState = () => JSON.parse(readFileSync(`${root}/app/state.json`, 'utf8'))
 
 export const name = 'sway-acceptance'
@@ -110,6 +111,23 @@ export async function apply(ctx) {
     await call(ctx, 'niri_activate', { snapshotId: tree.snapshotId, path: node.path, action: node.actions[0] })
     const activated = await waitForState(text, 2)
     record('activate', { count: activated.count })
+
+    const liveStart = await call(ctx, 'computer_session_start', { windowId, area })
+    assert(liveStart.sessionId && liveStart.frameId && liveStart.snapshotId, 'missing live session frame')
+    record('live-start', { sessionId: liveStart.sessionId, frameId: liveStart.frameId, width: liveStart.width, height: liveStart.height })
+    const [liveX, liveY] = readState().button
+    const live = await call(ctx, 'computer_session_action', {
+      sessionId: liveStart.sessionId, frameId: liveStart.frameId,
+      actions: [{ kind: 'click', x: liveX, y: liveY }],
+    })
+    assert.equal(live.results[0].dispatched, true, 'live action not dispatched')
+    assert.notEqual(live.frameId, liveStart.frameId, 'live action did not return a fresh frame')
+    const liveState = await waitForState(text, 3)
+    record('live-action', { count: liveState.count, frameId: live.frameId })
+    const liveFrame = await call(ctx, 'computer_session_frame', { sessionId: liveStart.sessionId })
+    assert(liveFrame.frameId && liveFrame.snapshotId, 'missing live frame')
+    await call(ctx, 'computer_session_stop', { sessionId: liveStart.sessionId })
+    record('live-stop', { sessionId: liveStart.sessionId })
     save(true)
   } catch (error) {
     steps.push({ step: 'flow', ok: false, error: String(error).slice(0, 400) })

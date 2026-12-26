@@ -29,7 +29,7 @@ A native Linux Computer Use provider for [DeepSeek Harness](https://github.com/d
 - **One plugin, six desktop paths.** `compositor: auto` detects niri, Sway and Hyprland first, then GNOME/KDE portals, then generic Wayland.
 - **Official DSH CUA provider.** `cua.listApps()`, `getApp()`, `getWindows()`, `getScreenshot()`, accessibility trees and typed input share DSH's authorization and Agent lifecycle.
 - **Safety by default.** Read-only until you opt in, input requires a fresh foreground screenshot, and each `snapshotId` is single-use.
-- **Tested, not guessed.** 58 TypeScript tests and 30 Python tests, plus reproducible isolated acceptance scripts for Sway, generic Wayland, Hyprland and X11.
+- **Tested, not guessed.** 61 TypeScript tests and 30 Python tests, plus reproducible isolated acceptance scripts for Sway, generic Wayland, Hyprland and X11.
 - **MIT, with upstream credit.** The niri foundation comes from [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2) under the MIT license.
 
 ## Install
@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-linux-computer-use
 Or download the release tarball and install it from the directory that contains it:
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.10.2/dsh-linux-computer-use-0.10.2.tgz
-dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.10.2.tgz"
+curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.11.0/dsh-linux-computer-use-0.11.0.tgz
+dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.11.0.tgz"
 ```
 
 You can also install it from [dsh-market](https://github.com/dsh-market/dsh-market): open **Plugins → Discover** and search for `dsh-Linux-Computer-Use`. To build the tarball from source, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination .`.

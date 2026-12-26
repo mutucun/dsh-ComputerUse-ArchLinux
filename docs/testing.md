@@ -37,7 +37,7 @@ python3 -m venv --system-site-packages .venv-host
 | Hyprland | `python3 tests/fixtures/hyprland-acceptance.py "$(mktemp -d)"` |
 | X11 | `python3 tests/fixtures/x11-acceptance.py "$(mktemp -d)"` |
 
-每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。原生 Sway、Hyprland、X11 判定标准是 `"ok": true`、文本为 `你好 sway`、`count` 为 2。通用 Wayland 没有可靠窗口 PID 时会从独立的 `accessibilityTargets` 选择唯一的 PID/标题组合，仍应得到 count 2。失败时该目录里的 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 是首要线索。
+每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。原生 Sway、Hyprland、X11 判定标准是 `"ok": true`、文本为 `你好 sway`、`count` 为 3（先前的 niri 工具流程把 count 做到 2，随后共享 `sway-acceptance.mjs` 新增的 `computer_session_start/frame/action/stop` 流程再点一次到 3）。通用 Wayland 没有可靠窗口 PID 时会从独立的 `accessibilityTargets` 选择唯一的 PID/标题组合。失败时该目录里的 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 是首要线索。
 
 ## Sway
 

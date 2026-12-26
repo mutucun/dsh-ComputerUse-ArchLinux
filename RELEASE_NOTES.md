@@ -1,3 +1,15 @@
+# v0.11.0
+
+持续帧流、会话限流和更多桌面验收。
+
+## 新增
+
+- `FrameStream` 单飞 latest-frame 流：丢到期 tick 计数，不堆积背压。
+- `computer_session_*` 会话限流与暂停式动作批次。
+- 共享验收脚本覆盖 Sway / Hyprland / X11 的 live session 流程。
+
+---
+
 # v0.10.2
 
 切换到 npm Trusted Publishing（OIDC）发布，验证新的 Trusted Publisher 连接；无功能变化。
