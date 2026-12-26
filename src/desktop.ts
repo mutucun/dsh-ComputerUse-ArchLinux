@@ -18,8 +18,8 @@ export interface Desktop {
   readonly name: string
   /** Verify prerequisites once at startup; returns the capability record to publish. */
   initialize(signal: AbortSignal): Promise<unknown>
-  /** User-mediated sources resolve their geometry after the user chooses a display. */
-  prepareCapture?(windowId: number, area: Frame['area'], owner: object | undefined, signal: AbortSignal): Promise<void>
+  /** A live refresh may only reuse the grant selected on its first capture. */
+  prepareCapture?(windowId: number, area: Frame['area'], owner: object | undefined, signal: AbortSignal, grantId?: string): Promise<void>
   dispose?(): Promise<void>
   /** Read windows, workspaces and logical outputs. */
   state(signal: AbortSignal): Promise<DesktopState>

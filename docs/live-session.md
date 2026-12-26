@@ -23,17 +23,24 @@ computer_session_stop(sessionId)
 - 每个 session 绑定创建它的 Agent，其他 Agent 的调用会被拒绝。
 - 每个动作批次必须提交当前 frameId。旧 frame 会被拒绝，避免模型对过期画面点击。
 - 一个批次最多 16 个动作，严格按顺序执行。某一步失败后，后续动作不会执行。
-- 每个动作后重新截图并生成新的 frameId。
-- 默认会以低频 timer 刷新最新帧，旧帧不会进入动作队列。会话空闲或超过 TTL 后自动释放。
+- 每个动作后重新截图并生成新的 `frameId`，即使输入没有改变画面也会换号。动作中断后先观察最新状态，避免重复执行已经发出的输入。
+- 会话空闲 30 秒后自动停止采集、释放名额并撤销当前快照。读取帧和执行动作会续期，后台刷新不会续期。主动停止和卸载也会取消正在进行的采集。
 - `computer_session_action` 与旧 `niri_input` 一样受 `readOnly` 和 snapshot 校验保护。
 
-## 持续帧流（v0.11.0）
+## 后台刷新与帧有效性（v0.11.2）
 
-- 每个 session 使用 `FrameStream` 单飞采集：同一时刻最多一个 capture 在飞，慢 compositor 只会计入 `droppedFrames`，不会堆积过期 tick。
-- 动作批次开始时 `pause()` 等当前 capture 结束，批次完成后 `resume()` 并重新调度，避免自动刷新和动作争用同一 snapshotId。
-- `computer_session_action` 提交的 `frameId` 必须仍是当前 latest frame；窗口移动或缩放后 snapshot 的 fingerprint 会失效并拒绝旧坐标。
-- 会话上限：总 session、每 Agent session、每分钟 start 与 action 批次都有滑动窗口限流。
-- 多显示器缩放/旋转走已有 `frameFor` / `mapPoint` 路径：截图像素按 `frame.width / image.width` 映射并已覆盖多个 scale/transform。
+`FrameStream` 默认在每次采集完成后等待 500 毫秒再刷新。实时采集、普通桌面工具和官方 CUA 共用串行队列。队列繁忙时跳过本轮刷新并计入 `droppedFrames`。执行动作批次期间暂停定时刷新，批次结束后恢复。
+
+| 情况 | 调用方看到的结果 |
+| --- | --- |
+| 后台刷新时图像和窗口指纹均未变化，原快照仍有效 | 保留 `frameId`，更新 `snapshotId` 和 `capturedAt`。相同 PNG 字节可复用本会话上一张附件，仍会重新采集和校验窗口。 |
+| 图像、窗口身份、焦点或几何变化，或快照被其他操作消耗 | 旧帧不能继续操作。通过 `computer_session_frame` 取得当前帧。 |
+| 采集失败或输入可能只完成一部分 | 撤销旧快照。读取帧会报告错误，下一次采集成功后返回新帧号。 |
+| Portal 授权撤销、切换或权限变化 | 后台不会再次申请授权。停止旧会话，显式启动新会话并在系统对话框中重新选择。 |
+
+`frameId` 供 `computer_session_action` 使用。一次性 `snapshotId` 在每次刷新时都会更换。多屏缩放及旋转继续由 `frameFor` 和 `mapPoint` 将存储图片上的像素映射到显示器逻辑坐标。
+
+默认最多同时保留 8 个会话，每个 Agent 最多 4 个。每个 Agent 每分钟最多启动 10 个会话、完成 120 个动作批次。
 
 ## 当前范围
 

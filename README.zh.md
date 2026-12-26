@@ -29,7 +29,7 @@
 - **一个插件，六种桌面路径。** `compositor: auto` 依次识别 niri、Sway、Hyprland、GNOME/KDE 门户，最后尝试通用 Wayland。
 - **官方 DSH CUA provider。** `cua.listApps()`、`getApp()`、`getWindows()`、`getScreenshot()`、无障碍树和结构化输入，共用 DSH 的授权与 Agent 生命周期。
 - **默认安全。** 未显式开启前保持只读；输入要求当前前台窗口的新截图；每个 `snapshotId` 只能使用一次。
-- **实测而非猜测。** 64 个 TypeScript 测试、34 个 Python 测试，以及可复现的 Sway、通用 Wayland、Hyprland、X11 隔离验收脚本。
+- **测试覆盖。** 常规检查包含 78 个 TypeScript 测试、35 个 Python 测试，另有 Sway、通用 Wayland、Hyprland、X11 隔离验收脚本。
 - **MIT 开源，保留上游署名。** niri 基础实现来自 [stevessr/dsh-niri](https://github.com/stevessr/dsh-niri/tree/2fa34ea7b97059b10c115b4a69194d5c53b9d2f2)，沿用其 MIT 许可。
 
 ## 安装
@@ -57,8 +57,8 @@ dsh plugin --profile web add dsh-linux-computer-use
 或下载 Release 附件后，在安装包所在目录执行：
 
 ```sh
-curl -LO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.11.1/dsh-linux-computer-use-0.11.1.tgz
-dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.11.1.tgz"
+curl -fLO https://github.com/mutucun/dsh-Linux-Computer-Use/releases/download/v0.11.2/dsh-linux-computer-use-0.11.2.tgz
+dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.11.2.tgz"
 ```
 
 也可以在 [dsh-market](https://github.com/dsh-market/dsh-market) 中打开 **Plugins → Discover**，搜索 `dsh-Linux-Computer-Use` 安装。从源码构建可执行 `pnpm install --frozen-lockfile` 和 `pnpm pack --pack-destination .`。
@@ -108,7 +108,7 @@ dsh plugin --profile web add "$PWD/dsh-linux-computer-use-0.11.1.tgz"
 
 ## 实时桌面会话
 
-v0.9 新增类似 Skydive 的 Linux runtime：`computer_session_start`、`computer_session_frame`、`computer_session_action` 和 `computer_session_stop`。会话按 Agent 隔离，只保留最新帧，拒绝过期 frame token，动作批次按顺序执行，并在停止或过期时释放刷新定时器。这是 Linux 运行时层，语音输入、专用 streaming Agent loop 和屏幕标注 UI 仍属于后续宿主集成。见[实时桌面会话](docs/live-session.md)。
+用 `computer_session_start` 创建按 Agent 隔离的会话，用 `computer_session_frame` 读取最新帧，调用 `computer_session_action` 执行动作，最后用 `computer_session_stop` 停止。会话空闲 30 秒后自动释放。后台刷新时画面和窗口不变可沿用 `frameId`，每次采集仍会更新一次性 `snapshotId`。操作后请使用返回的新帧，采集失败时先确认当前状态再继续输入。详见[实时桌面会话](docs/live-session.md)。语音、连续 Agent 循环和屏幕标注见[宿主集成说明](docs/skydive-host.md)。
 
 ## 官方 DSH CUA
 

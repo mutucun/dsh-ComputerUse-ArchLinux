@@ -1,3 +1,16 @@
+# v0.11.2
+
+实时桌面会话现在会在空闲 30 秒后停止采集并释放名额。静止画面后台刷新时，Agent 可继续使用有效的 `frameId`。相同 PNG 可复用上一张附件，操作后仍须使用返回的新帧。
+
+- 刷新失败时返回错误并撤销旧快照。动作批次出错后，请先确认哪些操作已生效。
+- 官方 CUA、普通工具与后台采集共用队列。Portal 共享被撤销后，后台不会再次打开授权窗口。
+- 只读模式下保留控件树读取，拒绝 `setValue`、`selectText`、`sendKeyEvent` 和 `toggleMouse`。
+- 修正 Sway、通用 Wayland、Hyprland 和 X11 验收脚本对最后一次点击的判定。
+
+工具名和配置项保持不变。无界面测试覆盖会话、CUA 和模拟 Portal 授权。新版图形会话的验收步骤见 [测试说明](https://github.com/mutucun/dsh-Linux-Computer-Use/blob/v0.11.2/docs/testing.md)。
+
+---
+
 # v0.11.1
 
 采纳 PR #1 的滚动修复并重新打包。

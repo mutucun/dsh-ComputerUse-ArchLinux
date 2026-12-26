@@ -1,5 +1,5 @@
 /** Niri observations, bounded snapshot capabilities and serialized desktop operations. */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { z } from 'zod'
 import type { Config } from './config.ts'
@@ -21,6 +21,17 @@ const Tree = z.object({ nodes: z.array(AccessibleNode), truncated: z.boolean() }
 const AccessibleIdentity = z.object({ pid: z.number().int().positive(), title: z.string().min(1) })
 const AccessibleList = z.object({ targets: z.array(AccessibleIdentity) })
 type SemanticTarget = { id: number; pid: number; title: string; fingerprint?: string }
+/** Private to one live stream. Never serialized into tool results. */
+export interface LiveCapture {
+  grantId?: string
+  last?: {
+    fingerprint: string
+    digest: string
+    image: ImageAttachmentRef
+    valid(): boolean
+    release(): void
+  }
+}
 type Snapshot = { owner: object | undefined; expires: number } & (
   | { kind: 'image'; image: ImageAttachmentRef; frame: Frame }
   | { kind: 'tree'; nodes: z.infer<typeof AccessibleNode>[]; target: SemanticTarget }
@@ -78,17 +89,29 @@ export class DesktopBackend {
    * @param owner - invoking Agent, used to scope snapshot capabilities.
    * @param signal - invocation cancellation.
    * @param area - explicit capture extent; output includes other visible applications.
+   * @param live - optional per-session grant and last observation.
    * @returns a durable image reference and input-coordinate metadata.
    */
-  async capture(windowId: number, owner: object | undefined, signal: AbortSignal, area: 'window' | 'output' = 'window') {
-    await this.desktop.prepareCapture?.(windowId, area, owner, signal)
-    const frame = frameFor(await this.state(signal), windowId, area)
-    const data = await this.desktop.capture(frame, signal)
-    if (frameFor(await this.state(signal), windowId, area).fingerprint !== frame.fingerprint) throw new Error('Window changed during capture; capture again')
-    if (data.byteLength > this.config.maxImageBytes) throw new Error('Screenshot exceeds maxImageBytes')
+  async capture(windowId: number, owner: object | undefined, signal: AbortSignal, area: 'window' | 'output' = 'window', live?: LiveCapture) {
+    await this.desktop.prepareCapture?.(windowId, area, owner, signal, live?.grantId)
+    const { frame, data } = await this.nativeCapture(windowId, signal, area)
     signal.throwIfAborted()
-    const image = await this.attachments.saveImage({ data, mediaType: 'image/png', name: 'niri-window.png' })
-    const snapshotId = this.remember({ kind: 'image', owner, frame, image, expires: Date.now() + this.config.snapshotTtlMs })
+    // Compare source bytes before paying for normalization and durable storage.
+    // Only the immutable image reference is reused, never an input capability.
+    const digest = live ? createHash('sha256').update(data).digest('hex') : undefined
+    const cached = live?.last
+    const image = cached && cached.digest === digest && cached.fingerprint === frame.fingerprint && cached.valid()
+      ? cached.image : await this.attachments.saveImage({ data, mediaType: 'image/png', name: 'niri-window.png' })
+    signal.throwIfAborted()
+    cached?.release()
+    const expires = Date.now() + this.config.snapshotTtlMs
+    const snapshotId = this.remember({ kind: 'image', owner, frame, image, expires })
+    if (live && digest !== undefined) {
+      if (frame.window.sessionId) live.grantId = frame.window.sessionId
+      live.last = { fingerprint: frame.fingerprint, digest, image,
+        valid: () => this.snapshots.has(snapshotId) && expires > Date.now(),
+        release: () => { this.snapshots.delete(snapshotId) } }
+    }
     return { data: { snapshotId, windowId, area, output: frame.output, width: image.width, height: image.height, coordinates: 'stored-image-pixels' }, image }
   }
 
@@ -180,9 +203,14 @@ export class DesktopBackend {
    * @param signal - execution cancellation.
    */
   async accessibilityOperation(windowId: number | undefined, request: object, signal: AbortSignal) {
-    if (windowId === undefined) return this.desktop.tree(request, signal)
-    const target = await this.semanticTarget(windowId, signal)
-    return this.desktop.tree({ ...this.accessibilityRequest(target), ...request }, signal)
+    this.writable()
+    if (!this.config.accessibility) throw new Error('Accessibility is disabled in this deployment')
+    const target = windowId === undefined ? undefined : await this.semanticTarget(windowId, signal)
+    // Resolving a target may outlive an operator change to the volatile setting.
+    signal.throwIfAborted()
+    this.writable()
+    this.snapshots.clear()
+    return this.desktop.tree(target ? { ...this.accessibilityRequest(target), ...request } : request, signal)
   }
 
   /** Activate only a node/action pair advertised by this Agent's prior tree.

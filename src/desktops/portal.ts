@@ -125,11 +125,20 @@ export class PortalDesktop implements Desktop {
     }
   }
 
-  async prepareCapture(id: number, area: Frame['area'], owner: object | undefined, signal: AbortSignal) {
+  async prepareCapture(id: number, area: Frame['area'], owner: object | undefined, signal: AbortSignal, grantId?: string) {
     if (id !== 0 || area !== 'output') throw new Error('Use windowId 0 with area: output to choose a monitor in the portal')
     if (this.config.allowedAppIds.length) throw new Error('Monitor sharing is unavailable with allowedAppIds')
     if (!this.available?.screencast) throw new Error('This desktop portal does not support monitor sharing')
     const input = !this.config.readOnly.get() && !!this.available?.remoteDesktop && (this.available.keyboard || this.available.pointer)
+    if (grantId !== undefined) {
+      // Never re-open consent or replace another Agent's selection from a timer.
+      if (this.active?.sessionId !== grantId || this.active.owner !== owner) throw new Error('Portal sharing ended or changed; start a new session')
+      if (input !== this.active.input) {
+        await this.dispose()
+        throw new Error('Portal permissions changed; start a new session')
+      }
+      return
+    }
     if (this.active && this.active.owner === owner && input === this.active.input) return
     await this.dispose()
     signal.throwIfAborted()

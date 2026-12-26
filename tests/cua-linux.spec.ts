@@ -1,7 +1,13 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { ActionNamesResult, ActionResult, CapabilitiesResult, NativeAppsResult, NativeScreenshotResult, StateResult, WindowsResult } from '@deepseek-ai/dsh-cua/protocol'
 import { createCuaApi } from '@deepseek-ai/dsh-cua/api'
 import { createLinuxCuaChannel } from '../src/cua-linux.ts'
+import { DesktopQueue } from '../src/commands.ts'
+import { DesktopBackend } from '../src/backend.ts'
+import type { Desktop } from '../src/desktop.ts'
+import type { Config } from '../src/config.ts'
+import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 
 function fakeBackend() {
   const window = { id: 7, title: 'Editor', app_id: 'org.test.Editor', pid: 42, workspace_id: 1,
@@ -11,6 +17,7 @@ function fakeBackend() {
     outputs: { 'DP-1': { logical: { x: 0, y: 0, width: 1280, height: 720, scale: 1, transform: 'Normal' as const } } } }
   const calls: unknown[] = []
   const backend = {
+    queue: new DesktopQueue(8, 5_000),
     state: async () => state,
     nativeCapture: async () => ({ data: Buffer.from('png'), frame: { window, output: 'DP-1', outputX: 0, outputY: 0, width: 640, height: 480 } }),
     capture: async () => ({ data: { snapshotId: 'snap-1', width: 800, height: 600 }, image: { width: 800, height: 600 } }),
@@ -42,6 +49,65 @@ async function reply(channel: ReturnType<typeof createLinuxCuaChannel>, request:
   channel.stdin.write(JSON.stringify({ id: 'test', ...request }) + '\n')
   return result
 }
+
+it('serializes CUA with foreground tools and cancels a waiting request before dispatch', async () => {
+  const { backend, calls } = fakeBackend()
+  const channel = createLinuxCuaChannel({ backend, config: { accessibility: true } as any })
+  const gate = Promise.withResolvers<void>()
+  const active = backend.queue.run(new AbortController().signal, () => gate.promise)
+  const state = vi.spyOn(backend, 'state')
+  try {
+    const waiting = reply(channel, { method: 'sendKeyEvent', params: { key: 'Return', direction: 'down' } })
+    await nextTurn()
+    expect(state).not.toHaveBeenCalled()
+    channel.stdin.write(JSON.stringify({ type: 'cancel', id: 'test' }) + '\n')
+    gate.resolve()
+    await active
+    expect((await waiting).error.message).toMatch(/cancel|abort/i)
+    expect(calls).toEqual([])
+    const result = await reply(channel, { method: 'listApps', params: {} })
+    expect(result.result).toHaveLength(1)
+  } finally {
+    gate.resolve()
+    channel.close()
+    await channel.waitForClose()
+    await backend.queue.dispose()
+  }
+})
+
+it('keeps CUA tree reads available but guards every supplementary AT-SPI write', async () => {
+  let readOnly = true
+  const config = { readOnly: { get: () => readOnly }, accessibility: true, allowedAppIds: [], maxSnapshots: 8,
+    snapshotTtlMs: 30_000, maxPendingCalls: 8, commandTimeoutMs: 5_000 } as unknown as Config
+  const { backend: source } = fakeBackend()
+  const tree = vi.fn(async ({ operation }) => operation === 'tree' ? source.tree() : { dispatched: true })
+  const desktop = { name: 'fixture', state: source.state, tree } as unknown as Desktop
+  const backend = new DesktopBackend({ run: vi.fn() }, config, {} as AttachmentStore, desktop)
+  const channel = createLinuxCuaChannel({ backend, config })
+  try {
+    const target = { appHandle: 'org.test.Editor', windowId: 'linux-window:7' }
+    const state = await reply(channel, { method: 'getState', params: target })
+    const { snapshotId } = StateResult.parse(state.result)
+    const base = { ...target, snapshotId, elementId: 'e2' }
+    const requests = [
+      { method: 'setValue', params: { ...base, value: 'hello' } },
+      { method: 'selectText', params: { ...base, text: 'Inc' } },
+      { method: 'sendKeyEvent', params: { ...target, key: 'Return', direction: 'down' } },
+      { method: 'toggleMouse', params: { ...target, mouseButton: 'left', direction: 'down' } },
+    ]
+    for (const request of requests) expect((await reply(channel, request)).error?.message).toContain('read-only')
+    expect(tree).toHaveBeenCalledOnce()
+    readOnly = false
+    expect((await reply(channel, requests[0]!)).result).toEqual({ dispatched: true })
+    readOnly = true
+    expect((await reply(channel, requests[2]!)).error?.message).toContain('read-only')
+    expect(tree).toHaveBeenCalledTimes(2)
+  } finally {
+    channel.close()
+    await channel.waitForClose()
+    await backend.dispose()
+  }
+})
 
 it('maps Linux discovery and screenshot operations to the official CUA wire protocol', async () => {
   const { backend } = fakeBackend()

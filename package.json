@@ -1,6 +1,6 @@
 {
   "name": "dsh-linux-computer-use",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "Computer Use for DeepSeek Harness on Linux desktops.",
   "type": "module",
   "license": "MIT",

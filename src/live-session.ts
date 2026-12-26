@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
-import type { DesktopBackend } from './backend.ts'
+import type { DesktopBackend, LiveCapture, SnapshotId } from './backend.ts'
 import { FrameStream } from './frame-stream.ts'
 import { Input } from './input.ts'
 
@@ -15,7 +15,7 @@ export interface LiveFrameResult {
   data: {
     sessionId: string
     frameId: string
-    snapshotId: string
+    snapshotId: z.infer<typeof SnapshotId>
     windowId: number
     area: 'window' | 'output'
     output: string
@@ -49,10 +49,10 @@ export interface LiveSessionStats {
 type Session = {
   id: z.infer<typeof LiveSessionId>
   owner: object | undefined
-  windowId: number
-  area: 'window' | 'output'
+  capture: LiveCapture
   stream: FrameStream<LiveFrameResult>
   expiresAt: number
+  idle?: NodeJS.Timeout
   actions: number
   stopped: boolean
 }
@@ -60,8 +60,11 @@ type Session = {
 /** Owns a bounded latest-frame session. Every action consumes the current stream frame token. */
 export class LiveSessionManager {
   private readonly sessions = new Map<z.infer<typeof LiveSessionId>, Session>()
-  private readonly starts = new Map<object | undefined, number[]>()
-  private readonly batches = new Map<object | undefined, number[]>()
+  private disposed = false
+  // Keep rate limits across stops without retaining Agents after their lifetime.
+  private readonly anonymous = {}
+  private readonly starts = new WeakMap<object, number[]>()
+  private readonly batches = new WeakMap<object, number[]>()
   private readonly maxSessions: number
   private readonly maxSessionsPerOwner: number
   private readonly maxSessionStartsPerMinute: number
@@ -80,47 +83,80 @@ export class LiveSessionManager {
   }
 
   async start(windowId: number, area: 'window' | 'output', owner: object | undefined, signal: AbortSignal) {
+    if (this.disposed) throw new Error('Live session manager unloaded')
+    // Timers may be delayed by a busy event loop. Never count expired slots.
+    for (const session of this.sessions.values()) if (session.expiresAt <= this.now()) this.stopSession(session)
     if (this.sessions.size >= this.maxSessions) throw new Error('Too many live desktop sessions')
     const ownerCount = [...this.sessions.values()].filter(session => session.owner === owner).length
     if (ownerCount >= this.maxSessionsPerOwner) throw new Error('Too many live desktop sessions for this Agent')
     this.checkRate(this.starts, owner, this.maxSessionStartsPerMinute, 'Live session start rate limit exceeded')
     const id = LiveSessionId.parse(randomUUID())
-    const stream = new FrameStream<LiveFrameResult>(
-      currentSignal => this.capture(windowId, area, owner, currentSignal, id),
-      { intervalMs: Math.max(50, Math.round(1000 / this.fps)), timeoutMs: this.backend.configForLive.commandTimeoutMs },
-    )
-    const frame = await stream.start(signal)
-    this.sessions.set(id, { id, owner, windowId, area, stream, expiresAt: this.now() + this.ttlMs, actions: 0, stopped: false })
+    const capture: LiveCapture = {}
+    const stream = new FrameStream<LiveFrameResult>(async (currentSignal, previous) => {
+      const last = capture.last
+      const reusable = last?.valid() !== false
+      const { data, image } = await this.backend.capture(windowId, owner, currentSignal, area, capture)
+      // Background observations may renew an unchanged view. Explicit refreshes
+      // after input never reuse an action token, even if no pixels changed.
+      const unchanged = previous && reusable && last?.fingerprint === capture.last?.fingerprint && previous.image.attachmentId === image.attachmentId
+        && previous.data.width === data.width && previous.data.height === data.height && previous.data.output === data.output
+      const frameId = unchanged ? previous.data.frameId : LiveFrameId.parse(randomUUID())
+      return { image, data: { ...data, coordinates: 'stored-image-pixels', sessionId: id, frameId, capturedAt: this.now() } }
+    }, { intervalMs: Math.max(50, Math.round(1000 / this.fps)), timeoutMs: this.backend.configForLive.commandTimeoutMs,
+      queue: this.backend.queue, discard: () => { capture.last?.release(); delete capture.last } })
+    let frame: LiveFrameResult
+    try {
+      frame = await stream.start(signal)
+      if (this.disposed) throw new Error('Live session manager unloaded')
+    } catch (error) {
+      stream.stop()
+      throw error
+    }
+    const session: Session = { id, owner, capture, stream, expiresAt: 0, actions: 0, stopped: false }
+    this.sessions.set(id, session)
+    this.renew(session)
     this.recordRate(this.starts, owner)
     return frame
   }
 
   async frame(id: string, owner: object | undefined, signal: AbortSignal) {
     const session = this.get(id, owner)
-    session.expiresAt = this.now() + this.ttlMs
+    signal.throwIfAborted()
+    if (session.stream.error !== undefined) throw session.stream.error
+    this.renew(session)
+    if (session.capture.last?.valid() === false) return session.stream.refresh(signal)
     return session.stream.latest ?? session.stream.refresh(signal)
   }
 
   async action(id: string, frameId: string, actions: LiveAction[], owner: object | undefined, signal: AbortSignal) {
     const session = this.get(id, owner)
     const latest = session.stream.latest
-    if (!latest || latest.data.frameId !== frameId) throw new Error('Live frame expired; request a fresh frame before acting')
+    if (!latest || latest.data.frameId !== frameId || session.capture.last?.valid() === false) throw new Error('Live frame expired; request a fresh frame before acting')
     this.checkRate(this.batches, owner, this.maxActionBatchesPerMinute, 'Live action batch rate limit exceeded')
-    await session.stream.pause()
+    // A foreground action is active work, never idle time.
+    clearTimeout(session.idle)
+    session.expiresAt = Infinity
     try {
+      await session.stream.pause()
       if ((session.stream.latest?.data.frameId ?? '') !== frameId) throw new Error('Live frame expired; request a fresh frame before acting')
       const results: { kind: string; dispatched: boolean }[] = []
       for (const action of actions) {
         signal.throwIfAborted()
-        const result = await this.backend.input(session.stream.latest!.data.snapshotId as any, action as any, owner, signal)
-        results.push({ kind: action.kind, dispatched: Boolean(result.dispatched) })
-        session.actions++
-        await session.stream.refresh(signal)
+        try {
+          const result = await this.backend.input(session.stream.latest!.data.snapshotId, action, owner, signal)
+          results.push({ kind: action.kind, dispatched: Boolean(result.dispatched) })
+          session.actions++
+          await session.stream.refresh(signal)
+        } catch (error) {
+          // A partial dispatch must never become retryable through its old frame.
+          session.stream.invalidate(error)
+          throw error
+        }
       }
-      session.expiresAt = this.now() + this.ttlMs
       this.recordRate(this.batches, owner)
       return { results, frame: session.stream.latest! }
     } finally {
+      this.renew(session)
       session.stream.resume()
     }
   }
@@ -128,7 +164,6 @@ export class LiveSessionManager {
   async stop(id: string, owner: object | undefined) {
     const session = this.get(id, owner)
     this.stopSession(session)
-    this.sessions.delete(session.id)
     return { stopped: true, sessionId: session.id }
   }
 
@@ -139,35 +174,43 @@ export class LiveSessionManager {
   }
 
   async dispose() {
+    this.disposed = true
     for (const session of this.sessions.values()) this.stopSession(session)
-    this.sessions.clear()
   }
 
-  private checkRate(map: Map<object | undefined, number[]>, owner: object | undefined, limit: number, message: string): void {
+  private checkRate(map: WeakMap<object, number[]>, owner: object | undefined, limit: number, message: string): void {
     const now = this.now()
-    const recent = (map.get(owner) ?? []).filter(time => now - time < this.actionWindowMs)
-    map.set(owner, recent)
+    const key = owner ?? this.anonymous
+    const recent = (map.get(key) ?? []).filter(time => now - time < this.actionWindowMs)
+    map.set(key, recent)
     if (recent.length >= limit) throw new Error(message)
   }
 
-  private recordRate(map: Map<object | undefined, number[]>, owner: object | undefined): void {
-    const recent = map.get(owner) ?? []
+  private recordRate(map: WeakMap<object, number[]>, owner: object | undefined): void {
+    const key = owner ?? this.anonymous
+    const recent = map.get(key) ?? []
     recent.push(this.now())
-    map.set(owner, recent)
-  }
-
-  private async capture(windowId: number, area: 'window' | 'output', owner: object | undefined, signal: AbortSignal, sessionId: string): Promise<LiveFrameResult> {
-    const result = await this.backend.capture(windowId, owner, signal, area)
-    return { ...result, data: { ...result.data, coordinates: 'stored-image-pixels' as const, sessionId, frameId: LiveFrameId.parse(randomUUID()), capturedAt: Date.now() } }
+    map.set(key, recent)
   }
 
   private get(id: string, owner: object | undefined) {
     const session = this.sessions.get(LiveSessionId.parse(id))
-    if (!session || session.stopped || session.expiresAt <= this.now() || session.owner !== owner) throw new Error('Unknown, expired or foreign live session')
+    if (session && session.expiresAt <= this.now()) this.stopSession(session)
+    if (!session || session.stopped || session.owner !== owner) throw new Error('Unknown, expired or foreign live session')
     return session
   }
 
+  private renew(session: Session) {
+    if (session.stopped) return
+    clearTimeout(session.idle)
+    session.expiresAt = this.now() + this.ttlMs
+    session.idle = setTimeout(() => this.stopSession(session), this.ttlMs)
+    session.idle.unref()
+  }
+
   private stopSession(session: Session) {
+    clearTimeout(session.idle)
+    this.sessions.delete(session.id)
     session.stopped = true
     session.stream.stop()
   }

@@ -31,6 +31,8 @@ cua.getApp(appId)
 
 官方 CUA provider 只有在 DSH 提供 `agents`、PTC runtime、User Questions 和官方 CUA 服务时才加载。旧 DSH 环境仍只加载 `niri_*` 工具。每个 Agent 的 CUA channel 独立，窗口和截图句柄不会跨 Agent 共享。Agent 关闭、取消、Portal 撤销或桌面连接断开时，provider 释放持有的桌面资源。
 
+从 v0.11.2 起，CUA 请求与原生工具、实时帧刷新共用桌面队列。取消信号覆盖排队和执行阶段。`readOnly` 开启时可以读取无障碍树，`setValue`、`selectText`、`sendKeyEvent` 和 `toggleMouse` 等写操作会被拒绝。关闭 `accessibility` 也会停用这些辅助操作。
+
 v0.8 的包目标是 DSH `0.3.0-rc.4` 版本线。v0.7.x 保留给只需要旧工具接口的 DSH 环境。
 
 ## 当前限制

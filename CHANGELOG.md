@@ -2,6 +2,13 @@
 
 按版本倒序。每版都经过 `pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm test:helper`。
 
+## 0.11.2
+
+- 实时会话空闲 30 秒后自动回收，停止、到期和卸载都会取消采集并释放快照。
+- 静止画面在后台刷新时可保留有效的 `frameId` 并复用图片附件，每次采集仍签发新快照。画面或窗口变化、执行输入、采集失败后，旧帧失效。
+- 普通工具、实时刷新与官方 CUA 共用桌面队列。后台刷新只使用原 Portal 授权，支持取消待执行的 CUA 请求。
+- 补齐四项 AT-SPI 写操作的只读检查，统一四种桌面验收的三次输入判定。
+
 ## 0.11.1
 
 - 采纳 PR #1 的滚动修复：Portal `NotifyPointerAxisDiscrete` 离散滚轮、KWin 6.8.80 前后步数补偿、`Input.amount` 统一 scroll pixels（100 = 一行）、CUA `deltaLines` 方向/轴修正、X11 步数换算。

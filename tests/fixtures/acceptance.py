@@ -34,6 +34,12 @@ def read_json(path):
         return None
 
 
+def accepted(provider, outcome, final):
+    # One pointer click, one AT-SPI activation, one live-session click.
+    return (outcome.get('ok') is True and outcome.get('provider') == provider and
+            final['text'] == '你好 sway' and final['count'] == 3)
+
+
 class Session:
     def __init__(self, root, runtime):
         self.root = root
@@ -168,8 +174,7 @@ class Session:
         print(json.dumps(outcome, ensure_ascii=False, indent=2))
         final = read_json(app / 'state.json')
         print('final app state:', json.dumps({k: final[k] for k in ('text', 'count')}, ensure_ascii=False))
-        if (outcome.get('ok') is not True or outcome.get('provider') != provider or
-                final['text'] != '你好 sway' or final['count'] != 2):
+        if not accepted(provider, outcome, final):
             raise SystemExit(f'{provider} acceptance failed, see {self.root}')
 
 

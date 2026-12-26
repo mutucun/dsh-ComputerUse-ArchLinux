@@ -148,3 +148,19 @@ it('opens the portal only on explicit output capture and discards revoked grants
   expect((await f.call('niri_input', { snapshotId, action: { kind: 'text', text: 'stale' } })).isError).toBe(true)
   expect((await events()).some(e => e.operation === 'type')).toBe(false)
 })
+
+it('never reopens a revoked portal from a live refresh', async () => {
+  const f = await setup({ compositor: 'portal', accessibility: false })
+  await f.provider.await()
+  const start = await f.successful('computer_session_start', { windowId: 0, area: 'output' })
+  const { sessionId } = z.object({ data: z.object({ sessionId: z.string() }) }).parse(start.value).data
+  await writeFile(join(f.root, 'revoked'), 'yes')
+  const frame = () => f.call('computer_session_frame', { sessionId })
+  await vi.waitFor(async () => expect((await frame()).isError).toBe(true), { timeout: 3_000 })
+  // Allow a second tick after status reported the lost grant.
+  await new Promise(resolve => setTimeout(resolve, 800))
+  expect((await frame()).isError).toBe(true)
+  await f.successful('computer_session_stop', { sessionId })
+  const log = await readFile(join(f.root, 'portal.jsonl'), 'utf8')
+  expect(log.match(/"operation":"open"/g)).toHaveLength(1)
+})

@@ -8,6 +8,8 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm test:helper
 
 TypeScript 测试使用 DSH `0.2.2-rc.5` 的真实 Cordis 组合、原生工具执行器、子进程管理和附件存储，外部桌面命令由测试夹具提供。覆盖工具注册、截图附件、窗口动作、只读默认值、快照过期及复用、队列取消和坐标转换。Python 测试检查输出旋转与翻转、指针释放、AT-SPI 树遍历和状态变化。
 
+v0.11.2 用模拟时钟检验空闲释放、静止画面续期、跨工具快照失效、采集失败恢复与繁忙跳帧。模拟 Portal 进程记录授权请求，撤销共享后应只有最初的一次 `open`。Python 的 `acceptance_test.py` 单独检查四种桌面的验收判定，实际桌面流程需要另行运行。
+
 `tests/desktop.spec.ts` 保留可选的隔离 GTK 验证。根据需要在准备好 `Xvfb`、`dbus-run-session`、`niri`、`grim`、`wtype`、GTK 3 GI 和 AT-SPI 后手动执行：
 
 ```sh
@@ -37,7 +39,7 @@ python3 -m venv --system-site-packages .venv-host
 | Hyprland | `python3 tests/fixtures/hyprland-acceptance.py "$(mktemp -d)"` |
 | X11 | `python3 tests/fixtures/x11-acceptance.py "$(mktemp -d)"` |
 
-每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。原生 Sway、Hyprland、X11 判定标准是 `"ok": true`、文本为 `你好 sway`、`count` 为 3（先前的 niri 工具流程把 count 做到 2，随后共享 `sway-acceptance.mjs` 新增的 `computer_session_start/frame/action/stop` 流程再点一次到 3）。通用 Wayland 没有可靠窗口 PID 时会从独立的 `accessibilityTargets` 选择唯一的 PID/标题组合。失败时该目录里的 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 是首要线索。
+每个脚本在临时目录里写入 `acceptance.json` 记录逐项结果，并打印 `final app state`。四种桌面均要求 `"ok": true`、提供方与所选桌面一致、文本为 `你好 sway`、`count` 为 3。普通点击、AT-SPI 激活和实时会话点击各增加一次计数。通用 Wayland 没有可靠窗口 PID 时会从独立的 `accessibilityTargets` 选择唯一的 PID/标题组合。失败时请回传失败步骤、最终状态和 `dsh.log`、`sway.log`、`hyprland.log` 或 `xwayland.log` 中相关错误，隐去个人信息。
 
 ## Sway
 

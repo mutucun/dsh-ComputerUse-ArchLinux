@@ -45,6 +45,8 @@ export class DesktopQueue {
   private pending = 0
   private readonly lifetime = new AbortController()
   constructor(private readonly limit: number, private readonly timeoutMs: number) {}
+  /** Background refreshes must yield to active and queued foreground work. */
+  get busy() { return this.pending > 0 }
   /** Queue one action; cancelled queued work never starts.
    * @param signal - owning tool invocation's signal.
    * @param body - one complete observation or action.
